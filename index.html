@@ -262,7 +262,8 @@ function setKids(el, kids) { el.textContent = ""; [].concat(kids).forEach(functi
 var store = {
   get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} },
+  keys: function () { var out = [], i; try { for (i = 0; i < localStorage.length; i++) out.push(localStorage.key(i)); } catch (e) {} return out; }
 };
 
 var toastTimer = null;
@@ -334,11 +335,22 @@ function viewCreate() {
   } },
     h("label", {}, "진행자 비밀번호 (4자 이상, 진행자만 알고 있기)", pw),
     btn);
+  var mine = {};
+  store.keys().forEach(function (k) {
+    var m = /^swap:([0-9a-f]{12}):(a|p)$/.exec(k || "");
+    if (m) { mine[m[1]] = mine[m[1]] || {}; mine[m[1]][m[2]] = 1; }
+  });
+  var back = Object.keys(mine).map(function (code, i) {
+    return h("div", { class: "row" }, h("span", {}, "방 " + (i + 1)),
+      mine[code].a ? h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + code + "&host=1"; } }, "진행자로 들어가기") : null,
+      h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + code; } }, "참가자로 들어가기"));
+  });
   entry(true);
   setKids($("app"), [h("div", { class: "panel" },
     h("h1", {}, "익명 편지 게임 방 만들기"),
     h("p", { class: "muted" }, "방을 만들면 초대 링크가 생겨요. 링크를 받은 사람만 들어올 수 있어요."),
-    form)]);
+    form,
+    back.length ? h("div", { class: "stack" }, h("h3", {}, "이 기기에서 들어갔던 방"), back) : null)]);
 }
 
 /* ---------------- 참가자: 이름 고르기 ---------------- */
