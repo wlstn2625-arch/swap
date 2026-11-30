@@ -321,19 +321,17 @@ function celebrate(names) {
 /* ---------------- 방 만들기 ---------------- */
 function viewCreate() {
   stopLoop();
-  var title = h("input", { type: "text", id: "newTitle", maxlength: "40", value: "스왑 연애" });
   var pw = h("input", { type: "password", id: "newPw", maxlength: "60", autocomplete: "new-password" });
   var btn = h("button", { class: "primary big", type: "submit" }, "방 만들기");
   var form = h("form", { class: "stack", onsubmit: function (e) {
     e.preventDefault(); btn.disabled = true;
-    rpc("create_room", { p_title: title.value, p_admin_pw: pw.value }).then(function (r) {
+    rpc("create_room", { p_title: "스왑 연애", p_admin_pw: pw.value }).then(function (r) {
       btn.disabled = false;
       if (!r.ok) return toast(msg(r.error));
       store.set("swap:" + r.code + ":a", r.admin_token);
       location.href = location.pathname + "?room=" + r.code + "&host=1";
     });
   } },
-    h("label", {}, "모임 이름", title),
     h("label", {}, "진행자 비밀번호 (4자 이상, 진행자만 알고 있기)", pw),
     btn);
   entry(true);
