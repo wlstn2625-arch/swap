@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>스왑 연애</title>
+<style>
+/* layout idea: one phone-width column of hard-edged "pixel" panels floating over the faded poster */
+@font-face { font-family: "Galmuri11"; src: url("Galmuri11.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Galmuri11"; src: url("Galmuri11-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  color-scheme: light;
+  --ink: #33203f;
+  --muted: #76627f;
+  --rose: #d6537c;
+  --rose-deep: #a8355a;
+  --gold: #a9812f;
+  --veil: rgba(246, 238, 249, .80);
+  --panel: rgba(255, 252, 255, .93);
+  --line: #33203f;
+  --soft: #f3e3ee;
+  --ok: #2f7d5b;
+  --font: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font); color: var(--ink); background: #e9dcef;
+  font-size: 16px; line-height: 1.6; min-height: 100vh;
+}
+body::before { content: ""; position: fixed; inset: 0; z-index: -2; background: url("bg.jpg") center / cover no-repeat; }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--veil); }
+#app { max-width: 480px; margin: 0 auto; padding: 16px 16px 56px; display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
+h1 { font-size: 24px; }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; color: var(--muted); }
+p { margin: 0; }
+.panel { background: var(--panel); border: 2px solid var(--line); box-shadow: 4px 4px 0 rgba(51, 32, 63, .28); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.poster { border: 2px solid var(--line); box-shadow: 4px 4px 0 rgba(51, 32, 63, .28); display: block; width: 100%; height: auto; max-height: 62vh; object-fit: cover; object-position: center 42%; background: #cdb6d8; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.muted { color: var(--muted); font-size: 14px; }
+.small { font-size: 13px; }
+label { font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+input[type=text], input[type=password], input[type=tel], input[type=number], textarea {
+  font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--line); padding: 10px 12px; width: 100%; border-radius: 0;
+}
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--rose); }
+textarea { min-height: 150px; resize: vertical; line-height: 1.7; }
+button { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--line); padding: 10px 14px; cursor: pointer; border-radius: 0; box-shadow: 3px 3px 0 rgba(51, 32, 63, .28); }
+button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(51, 32, 63, .28); }
+button.primary { background: var(--rose); color: #fff; }
+button.ghost { box-shadow: none; border-color: transparent; background: transparent; color: var(--muted); font-weight: 400; padding: 6px 8px; text-decoration: underline; }
+button.mini { padding: 4px 8px; font-size: 13px; font-weight: 400; box-shadow: 2px 2px 0 rgba(51, 32, 63, .2); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.big { width: 100%; padding: 14px; font-size: 17px; }
+.pill { display: inline-block; font-size: 13px; padding: 2px 8px; border: 2px solid var(--line); background: #fff; white-space: nowrap; }
+.pill.live { background: var(--rose); color: #fff; }
+.pill.done { background: var(--ink); color: #fff; }
+.pill.draft { background: var(--soft); }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.names button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; min-height: 64px; justify-content: center; overflow-wrap: anywhere; }
+.names button .sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+.names button.sel { background: var(--rose); color: #fff; }
+.names button.sel .sub { color: #fff; }
+.letter { background: #fffaf3; border: 2px solid var(--line); padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.letter .tag { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.letter.match { background: #ffe9f1; }
+.letter.match .tag { color: var(--rose-deep); font-weight: 700; }
+.banner { background: var(--rose); color: #fff; border: 2px solid var(--line); padding: 10px 12px; font-weight: 700; }
+.rules { margin: 0; padding-left: 20px; font-size: 14px; }
+.notice { background: var(--soft); border: 2px dashed var(--line); padding: 10px 12px; font-size: 14px; }
+.warn { color: var(--rose-deep); font-size: 14px; font-weight: 700; }
+.linkbox { font-size: 13px; word-break: break-all; background: #fff; border: 2px solid var(--line); padding: 8px; user-select: all; }
+.couple { border: 2px solid var(--line); background: #fff; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.person { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dot { width: 10px; height: 10px; border: 2px solid var(--line); background: #fff; flex: none; }
+.dot.on { background: var(--ok); }
+.dot.lock { background: var(--rose-deep); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border: 2px solid #fff; max-width: calc(100% - 32px); z-index: 30; display: none; text-align: center; }
+#modal { position: fixed; inset: 0; background: rgba(51, 32, 63, .55); z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px; }
+#modal .panel { width: 100%; max-width: 420px; max-height: 88vh; overflow: auto; }
+footer { text-align: center; }
+@media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="panel"><p>불러오는 중…</p></div></div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+var API = "https://osrcxxwjginppcobblcp.supabase.co/rest/v1/rpc/";
+var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9zcmN4eHdqZ2lucHBjb2JibGNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDU2NDUsImV4cCI6MjExMTYyMTY0NX0.QvGsSch6ZxojlCvX3bbSAWMCyPaMo9ggeQxnULu65ZY";
+var POLL_MS = 4000;
+
+var ERR = {
+  no_room: "방을 찾을 수 없어요. 초대 링크를 다시 확인해주세요.",
+  auth: "다시 로그인해주세요.",
+  wrong_pw: "진행자 비밀번호가 달라요.",
+  bad_title: "제목을 1~30자로 입력해주세요.",
+  bad_pw: "비밀번호는 4자 이상으로 정해주세요.",
+  busy: "지금은 방을 만들 수 없어요. 잠시 뒤에 다시 해주세요.",
+  bad_name: "이름은 1~12자로 입력해주세요.",
+  dup_name: "같은 이름이 이미 있어요. 구분되게 적어주세요.",
+  too_many: "더 추가할 수 없어요.",
+  no_player: "명단에서 찾을 수 없어요.",
+  bad_limit: "편지 수는 1~30 사이로 정해주세요.",
+  not_draft: "이미 시작했거나 끝난 판이에요.",
+  other_open: "진행 중인 판을 먼저 마감해주세요.",
+  not_open: "진행 중인 판이 아니에요.",
+  bad_pin: "PIN은 숫자 4자리예요.",
+  wrong_pin: "PIN이 달라요.",
+  locked: "PIN을 여러 번 틀려서 잠겼어요. 진행자에게 초기화를 부탁하세요.",
+  no_round: "지금은 진행 중인 판이 없어요.",
+  empty: "편지 내용을 적어주세요.",
+  too_long: "편지는 500자까지 쓸 수 있어요.",
+  bad_recipient: "이 사람에게는 보낼 수 없어요.",
+  partner_blocked: "이번 판은 내 애인에게 보낼 수 없어요.",
+  already: "이번 판에 이미 이 사람에게 보냈어요.",
+  send_limit: "이번 판에 보낼 수 있는 편지를 모두 보냈어요.",
+  full: "방금 마감됐어요. 다른 사람을 골라주세요.",
+  network: "연결이 불안정해요. 잠시 뒤에 다시 해주세요."
+};
+function msg(code) { return ERR[code] || "문제가 생겼어요. 다시 해주세요."; }
+
+function rpc(fn, args) {
+  return fetch(API + fn, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + KEY },
+    body: JSON.stringify(args || {})
+  }).then(function (r) {
+    if (!r.ok) return { ok: false, error: "network" };
+    return r.json();
+  }).catch(function () { return { ok: false, error: "network" }; });
+}
+
+function h(tag, props) {
+  var e = document.createElement(tag), k, v, i, c;
+  props = props || {};
+  for (k in props) {
+    v = props[k];
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else e.setAttribute(k, v);
+  }
+  var kids = [];
+  for (i = 2; i < arguments.length; i++) kids = kids.concat(arguments[i]);
+  for (i = 0; i < kids.length; i++) {
+    c = kids[i];
+    if (c == null || c === false) continue;
+    e.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+function $(id) { return document.getElementById(id); }
+function setKids(el, kids) { el.textContent = ""; [].concat(kids).forEach(function (c) { if (c) el.appendChild(c); }); }
+
+var store = {
+  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+var toastTimer = null;
+function toast(text) {
+  var t = $("toast"); t.textContent = text; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = "none"; }, 3200);
+}
+function closeModal() { var m = $("modal"); m.style.display = "none"; m.textContent = ""; }
+function openModal(title, body, actions) {
+  var m = $("modal");
+  var btns = actions.map(function (a) {
+    return h("button", { class: a.primary ? "primary" : "", type: "button", onclick: function () { a.fn(); } }, a.label);
+  });
+  setKids(m, h("div", { class: "panel" }, h("h2", {}, title), body, h("div", { class: "row", style: "justify-content:flex-end" }, btns)));
+  m.style.display = "flex";
+}
+function confirmBox(title, body, okLabel, onOk) {
+  openModal(title, body, [
+    { label: "취소", fn: closeModal },
+    { label: okLabel, primary: true, fn: function () { closeModal(); onOk(); } }
+  ]);
+}
+
+var params = new URLSearchParams(location.search);
+var CODE = params.get("room");
+var IS_HOST = params.get("host") === "1";
+var timer = null;
+function stopLoop() { clearTimeout(timer); timer = null; }
+function loop(fn) { stopLoop(); (function run() { fn().then(function (keep) { if (keep !== false) timer = setTimeout(run, POLL_MS); }); })(); }
+function inviteUrl() { return location.origin + location.pathname + "?room=" + encodeURIComponent(CODE); }
+function poster() { return h("img", { class: "poster", src: "poster.jpg", alt: "스왑 연애 포스터", width: "1024", height: "1536" }); }
+
+/* ---------------- 방 만들기 ---------------- */
+function viewCreate() {
+  stopLoop();
+  var title = h("input", { type: "text", id: "newTitle", maxlength: "40", value: "스왑 연애" });
+  var pw = h("input", { type: "password", id: "newPw", maxlength: "60", autocomplete: "new-password" });
+  var btn = h("button", { class: "primary big", type: "submit" }, "방 만들기");
+  var form = h("form", { class: "stack", onsubmit: function (e) {
+    e.preventDefault(); btn.disabled = true;
+    rpc("create_room", { p_title: title.value, p_admin_pw: pw.value }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return toast(msg(r.error));
+      store.set("swap:" + r.code + ":a", r.admin_token);
+      location.href = location.pathname + "?room=" + r.code + "&host=1";
+    });
+  } },
+    h("label", {}, "모임 이름", title),
+    h("label", {}, "진행자 비밀번호 (4자 이상, 진행자만 알고 있기)", pw),
+    btn);
+  setKids($("app"), [poster(), h("div", { class: "panel" },
+    h("h1", {}, "익명 편지 게임 방 만들기"),
+    h("p", { class: "muted" }, "방을 만들면 초대 링크가 생겨요. 링크를 받은 사람만 들어올 수 있어요."),
+    form)]);
+}
+
+/* ---------------- 참가자: 이름 고르기 ---------------- */
+function viewPick() {
+  var list = h("div", { class: "stack" }, h("p", { class: "muted" }, "명단을 불러오는 중…"));
+  var head = h("h1", {}, "스왑 연애");
+  setKids($("app"), [poster(), h("div", { class: "panel" }, head,
+    h("p", {}, "내 이름을 골라주세요."), list),
+    h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE + "&host=1"; } }, "진행자 화면"))]);
+  var last = "";
+  loop(function () {
+    return rpc("room_public", { p_code: CODE }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === "no_room") { setKids(list, h("p", { class: "warn" }, msg("no_room"))); return false; }
+        return true;
+      }
+      var key = JSON.stringify(r);
+      if (key === last) return true;
+      last = key;
+      head.textContent = r.title; document.title = r.title;
+      if (!r.players.length) { setKids(list, h("div", { class: "notice" }, "아직 명단이 없어요. 진행자가 등록하면 여기에 나타나요.")); return true; }
+      function group(g, label) {
+        var ps = r.players.filter(function (p) { return p.gender === g; });
+        return h("div", { class: "stack" }, h("h3", {}, label), h("div", { class: "names" }, ps.map(function (p) {
+          return h("button", { type: "button", onclick: function () { pinModal(p); } }, p.name, h("span", { class: "sub" }, p.claimed ? "PIN 입력" : "처음 입장"));
+        })));
+      }
+      setKids(list, [group("M", "남자"), group("F", "여자")]);
+      return true;
+    });
+  });
+}
+function pinModal(p) {
+  var pin = h("input", { type: "tel", id: "pinInput", inputmode: "numeric", maxlength: "4", autocomplete: "off", placeholder: "숫자 4자리" });
+  var note = p.claimed ? "정해둔 PIN 4자리를 입력하세요." : "처음이에요. 앞으로 쓸 PIN 4자리를 정해주세요. 다른 사람이 내 이름으로 들어오지 못하게 막아줘요.";
+  function go() {
+    rpc("player_login", { p_code: CODE, p_player: p.id, p_pin: pin.value }).then(function (r) {
+      if (!r.ok) return toast(msg(r.error));
+      store.set("swap:" + CODE + ":p", r.token);
+      closeModal(); viewPlayer();
+    });
+  }
+  pin.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+  openModal(p.name + " 님", h("div", { class: "stack" }, h("p", { class: "muted" }, note), pin),
+    [{ label: "취소", fn: closeModal }, { label: "입장", primary: true, fn: go }]);
+  pin.focus();
+}
+
+/* ---------------- 참가자: 메인 ---------------- */
+function viewPlayer() {
+  var token = store.get("swap:" + CODE + ":p");
+  if (!token) return viewPick();
+  var S = { st: null, target: null, sending: false, keyRound: "", keyHist: "" };
+  var titleEl = h("h1", {}, "스왑 연애");
+  var meEl = h("span", { class: "muted" }, "");
+  var roundEl = h("div", { class: "panel" }, h("p", { class: "muted" }, "불러오는 중…"));
+  var toEl = h("h2", {}, "");
+  var warnEl = h("p", { class: "warn" }, "");
+  var area = h("textarea", { id: "letterBody", maxlength: "500", placeholder: "마음을 적어주세요. 보낸 사람은 공개되지 않아요." });
+  var countEl = h("span", { class: "muted small" }, "0 / 500");
+  var sendBtn = h("button", { class: "primary big", type: "button", onclick: askSend }, "편지 보내기");
+  var composeEl = h("div", { class: "panel", style: "display:none" }, toEl, area,
+    h("div", { class: "row between" }, countEl, h("button", { class: "ghost", type: "button", onclick: function () { S.target = null; S.keyRound = ""; paint(); } }, "받는 사람 다시 고르기")),
+    warnEl, sendBtn);
+  var histEl = h("div", { class: "stack", style: "gap:16px" });
+  area.addEventListener("input", function () { countEl.textContent = area.value.length + " / 500"; });
+
+  setKids($("app"), [
+    h("div", { class: "panel" }, h("div", { class: "row between" }, titleEl,
+      h("button", { class: "ghost", type: "button", onclick: function () {
+        confirmBox("나가기", h("p", {}, "이 기기에서 로그아웃할까요? 다시 들어오려면 PIN이 필요해요."), "로그아웃", function () { store.del("swap:" + CODE + ":p"); viewPick(); });
+      } }, "나가기")), meEl),
+    roundEl, composeEl, histEl]);
+
+  function cand() {
+    var o = S.st && S.st.open; if (!o || !S.target) return null;
+    return o.candidates.filter(function (c) { return c.id === S.target; })[0] || null;
+  }
+  function blocked(c, o) {
+    if (c.sent) return "보냄";
+    if (c.partner && !o.allow_partner) return "내 애인";
+    if (c.full) return "마감";
+    return "";
+  }
+  function paint() {
+    var st = S.st; if (!st) return;
+    titleEl.textContent = st.room.title; document.title = st.room.title;
+    meEl.textContent = st.me.name + " 님으로 입장했어요";
+    var o = st.open;
+    var keyRound = JSON.stringify(o) + "|" + S.target;
+    if (keyRound !== S.keyRound) {
+      S.keyRound = keyRound;
+      if (!o) {
+        S.target = null;
+        setKids(roundEl, [h("h2", {}, "대기 중"), h("p", {}, "진행자가 판을 시작하길 기다리는 중이에요."), h("p", { class: "muted" }, "판이 시작되면 이 화면이 자동으로 바뀌어요.")]);
+      } else {
+        var left = o.max_send - o.sent_count;
+        setKids(roundEl, [
+          h("div", { class: "row between" }, h("h2", {}, o.seq + "판 · " + o.title), h("span", { class: "pill live" }, "진행 중")),
+          h("ul", { class: "rules" },
+            h("li", {}, "보낼 수 있는 편지 " + o.max_send + "통 중 " + left + "통 남았어요."),
+            h("li", {}, "한 사람이 받을 수 있는 편지는 " + o.max_recv + "통까지예요. 선착순으로 마감돼요."),
+            o.allow_partner ? null : h("li", {}, "이번 판은 내 애인에게 보낼 수 없어요."),
+            h("li", {}, o.reveal_on_close ? "받은 편지는 판이 마감되면 한꺼번에 열려요." : "받은 편지는 도착하는 대로 볼 수 있어요.")),
+          left <= 0 ? h("div", { class: "notice" }, "이번 판 편지를 모두 보냈어요. 마감을 기다려주세요.") :
+            h("div", { class: "stack" }, h("h3", {}, "누구에게 보낼까요?"),
+              o.candidates.length ? h("div", { class: "names" }, o.candidates.map(function (c) {
+                var b = blocked(c, o);
+                return h("button", { type: "button", class: S.target === c.id ? "sel" : "", disabled: !!b, onclick: function () { S.target = c.id; S.keyRound = ""; paint(); area.focus(); } },
+                  c.name, b ? h("span", { class: "sub" }, b) : null);
+              })) : h("p", { class: "muted" }, "보낼 수 있는 사람이 아직 없어요."))
+        ]);
+      }
+    }
+    var c = cand();
+    if (o && c && o.max_send - o.sent_count > 0) {
+      composeEl.style.display = "flex";
+      toEl.textContent = c.name + " 님에게";
+      var b = blocked(c, o);
+      warnEl.textContent = b === "마감" ? msg("full") : (b ? msg("bad_recipient") : "");
+      warnEl.style.display = b ? "block" : "none";
+      sendBtn.disabled = !!b || S.sending;
+    } else {
+      composeEl.style.display = "none";
+    }
+    var keyHist = JSON.stringify(st.rounds);
+    if (keyHist !== S.keyHist) {
+      S.keyHist = keyHist;
+      setKids(histEl, st.rounds.map(function (r) {
+        var recv;
+        if (r.sealed) recv = h("div", { class: "notice" }, "받은 편지는 판이 마감되면 열려요.");
+        else if (!r.received.length) recv = h("p", { class: "muted" }, r.status === "closed" ? "이번 판에 받은 편지가 없어요." : "아직 받은 편지가 없어요.");
+        else recv = r.received.map(function (l) {
+          return h("div", { class: "letter" + (l.from ? " match" : "") }, h("span", { class: "tag" }, l.from ? l.from + " 님이 보낸 편지 (서로 지목)" : "익명의 편지"), l.body);
+        });
+        return h("div", { class: "panel" },
+          h("div", { class: "row between" }, h("h2", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + (r.status === "open" ? "live" : "done") }, r.status === "open" ? "진행 중" : "마감")),
+          r.matches.map(function (n) { return h("div", { class: "banner" }, n + " 님과 서로 편지를 보냈어요!"); }),
+          h("h3", {}, "받은 편지"), recv,
+          h("h3", {}, "내가 보낸 편지"),
+          r.sent.length ? r.sent.map(function (l) { return h("div", { class: "letter" }, h("span", { class: "tag" }, l.to + " 님에게"), l.body); })
+            : h("p", { class: "muted" }, "보낸 편지가 없어요."));
+      }));
+    }
+  }
+  function refresh() {
+    return rpc("player_state", { p_code: CODE, p_token: token }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === "auth" || r.error === "no_room") { store.del("swap:" + CODE + ":p"); stopLoop(); viewPick(); return false; }
+        return true;
+      }
+      S.st = r; paint(); return true;
+    });
+  }
+  function askSend() {
+    var c = cand(); var body = area.value.trim();
+    if (!c) return;
+    if (!body) return toast(msg("empty"));
+    confirmBox(c.name + " 님에게 보낼까요?",
+      h("div", { class: "stack" }, h("div", { class: "letter" }, body), h("p", { class: "muted" }, "보낸 뒤에는 고치거나 취소할 수 없어요.")),
+      "보내기", function () {
+        S.sending = true; sendBtn.disabled = true;
+        rpc("send_letter", { p_code: CODE, p_token: token, p_recipient: c.id, p_body: body }).then(function (r) {
+          S.sending = false;
+          if (r.ok) { area.value = ""; countEl.textContent = "0 / 500"; S.target = null; toast("편지를 보냈어요."); }
+          else { toast(msg(r.error)); if (r.error !== "network" && r.error !== "empty" && r.error !== "too_long") S.target = null; }
+          S.keyRound = ""; refresh();
+        });
+      });
+  }
+  loop(refresh);
+}
+
+/* ---------------- 진행자 ---------------- */
+function viewAdminLogin() {
+  stopLoop();
+  var pw = h("input", { type: "password", id: "adminPw", autocomplete: "current-password" });
+  var form = h("form", { class: "stack", onsubmit: function (e) {
+    e.preventDefault();
+    rpc("admin_login", { p_code: CODE, p_admin_pw: pw.value }).then(function (r) {
+      if (!r.ok) return toast(msg(r.error));
+      store.set("swap:" + CODE + ":a", r.admin_token); viewAdmin();
+    });
+  } }, h("label", {}, "진행자 비밀번호", pw), h("button", { class: "primary big", type: "submit" }, "진행자 화면 열기"));
+  setKids($("app"), [h("div", { class: "panel" }, h("h1", {}, "진행자 화면"), form),
+    h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면으로"))]);
+}
+function viewAdmin() {
+  var token = store.get("swap:" + CODE + ":a");
+  if (!token) return viewAdminLogin();
+  var titleEl = h("h1", {}, "진행자 화면");
+  var playersEl = h("div", { class: "stack" });
+  var roundsEl = h("div", { class: "stack" });
+  var keyP = "", keyR = "";
+  function call(fn, args, okText) {
+    args.p_code = CODE; args.p_token = token;
+    return rpc(fn, args).then(function (r) {
+      if (!r.ok) toast(msg(r.error)); else if (okText) toast(okText);
+      refresh(); return r;
+    });
+  }
+  var mIn = h("input", { type: "text", id: "addM", maxlength: "12", placeholder: "남자 이름" });
+  var fIn = h("input", { type: "text", id: "addF", maxlength: "12", placeholder: "여자 이름" });
+  var addForm = h("form", { class: "stack", onsubmit: function (e) {
+    e.preventDefault();
+    call("admin_add_couple", { p_m: mIn.value, p_f: fIn.value }).then(function (r) { if (r.ok) { mIn.value = ""; fIn.value = ""; mIn.focus(); } });
+  } }, h("div", { class: "grid2" }, mIn, fIn), h("button", { type: "submit" }, "커플 추가"));
+
+  var rTitle = h("input", { type: "text", id: "rTitle", maxlength: "30", placeholder: "예: 첫인상 편지" });
+  var rSend = h("input", { type: "number", id: "rSend", min: "1", max: "30", value: "1", inputmode: "numeric" });
+  var rRecv = h("input", { type: "number", id: "rRecv", min: "1", max: "30", value: "2", inputmode: "numeric" });
+  var rPartner = h("input", { type: "checkbox", id: "rPartner" });
+  var rSeal = h("input", { type: "checkbox", id: "rSeal", checked: true });
+  var roundForm = h("form", { class: "stack", onsubmit: function (e) {
+    e.preventDefault();
+    call("admin_save_round", { p_round: null, p_title: rTitle.value, p_max_send: parseInt(rSend.value, 10) || 0, p_max_recv: parseInt(rRecv.value, 10) || 0,
+      p_allow_partner: rPartner.checked, p_reveal_on_close: rSeal.checked }).then(function (r) { if (r.ok) rTitle.value = ""; });
+  } },
+    h("label", {}, "판 제목", rTitle),
+    h("div", { class: "grid2" }, h("label", {}, "1명이 보낼 수 있는 편지", rSend), h("label", {}, "1명이 받을 수 있는 편지", rRecv)),
+    h("label", { class: "check" }, rPartner, "내 애인에게 보내기 허용"),
+    h("label", { class: "check" }, rSeal, "받은 편지는 마감 후 한꺼번에 공개"),
+    h("button", { type: "submit" }, "판 만들기"));
+
+  var link = h("div", { class: "linkbox" }, inviteUrl());
+  setKids($("app"), [
+    h("div", { class: "panel" }, h("div", { class: "row between" }, titleEl,
+      h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면")),
+      h("h3", {}, "초대 링크"), link,
+      h("button", { type: "button", onclick: function () {
+        var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inviteUrl()) : Promise.reject();
+        p.then(function () { toast("초대 링크를 복사했어요."); }).catch(function () { toast("링크를 길게 눌러 복사해주세요."); });
+      } }, "초대 링크 복사"),
+      h("p", { class: "muted" }, "진행자도 누가 누구에게 보냈는지, 편지 내용은 볼 수 없어요. 게임에 참여하려면 참가자 화면에서 내 이름으로 입장하세요.")),
+    h("div", { class: "panel" }, h("h2", {}, "참가자 명단"), playersEl, addForm),
+    h("div", { class: "panel" }, h("h2", {}, "판"), roundsEl, h("h3", {}, "새 판 만들기"), roundForm)
+  ]);
+
+  function person(p) {
+    return h("div", { class: "person" }, h("span", { class: "dot" + (p.locked ? " lock" : p.claimed ? " on" : "") }),
+      h("strong", {}, p.name), h("span", { class: "muted small" }, (p.gender === "M" ? "남" : "여") + " · " + (p.locked ? "PIN 잠김" : p.claimed ? "입장함" : "미입장")),
+      h("button", { class: "mini", type: "button", onclick: function () {
+        confirmBox("PIN 초기화", h("p", {}, p.name + " 님의 PIN을 지울까요? 다음 입장 때 새로 정하게 돼요."), "초기화", function () { call("admin_reset_pin", { p_player: p.id }, "PIN을 초기화했어요."); });
+      } }, "PIN 초기화"));
+  }
+  function paint(st) {
+    titleEl.textContent = st.room.title + " 진행"; document.title = st.room.title + " 진행";
+    var kp = JSON.stringify(st.players);
+    if (kp !== keyP) {
+      keyP = kp;
+      var byId = {}; st.players.forEach(function (p) { byId[p.id] = p; });
+      var seen = {}, couples = [];
+      st.players.forEach(function (p) {
+        if (seen[p.id]) return; seen[p.id] = 1;
+        var q = p.partner_id && byId[p.partner_id]; if (q) seen[q.id] = 1;
+        couples.push([p, q]);
+      });
+      setKids(playersEl, couples.length ? [h("p", { class: "muted" }, couples.length + "커플 · " + st.players.length + "명")].concat(couples.map(function (c, i) {
+        return h("div", { class: "couple" }, h("div", { class: "row between" }, h("span", { class: "muted small" }, (i + 1) + "번 커플"),
+          h("button", { class: "mini", type: "button", onclick: function () {
+            confirmBox("커플 삭제", h("p", {}, c[0].name + (c[1] ? " · " + c[1].name : "") + " 커플을 삭제할까요? 이 두 사람이 주고받은 편지도 함께 지워져요."), "삭제", function () { call("admin_remove_couple", { p_player: c[0].id }); });
+          } }, "삭제")), person(c[0]), c[1] ? person(c[1]) : null);
+      })) : h("div", { class: "notice" }, "커플을 추가해주세요. 남자 이름과 여자 이름을 한 쌍씩 적으면 돼요."));
+    }
+    var kr = JSON.stringify(st.rounds);
+    if (kr !== keyR) {
+      keyR = kr;
+      setKids(roundsEl, st.rounds.length ? st.rounds.map(function (r) {
+        var label = r.status === "open" ? "진행 중" : r.status === "closed" ? "마감" : "준비";
+        var cls = r.status === "open" ? "live" : r.status === "closed" ? "done" : "draft";
+        var acts = [];
+        if (r.status === "draft") {
+          acts.push(h("button", { class: "primary", type: "button", onclick: function () { call("admin_set_round", { p_round: r.id, p_action: "open" }, r.seq + "판을 시작했어요."); } }, "시작"));
+          acts.push(h("button", { type: "button", onclick: function () {
+            confirmBox("판 삭제", h("p", {}, r.seq + "판을 삭제할까요?"), "삭제", function () { call("admin_set_round", { p_round: r.id, p_action: "delete" }); });
+          } }, "삭제"));
+        } else if (r.status === "open") {
+          acts.push(h("button", { class: "primary", type: "button", onclick: function () {
+            confirmBox(r.seq + "판 마감", h("p", {}, "마감하면 더 보낼 수 없고, 서로 지목한 두 사람에게만 결과가 공개돼요. 되돌릴 수 없어요."), "마감하기", function () { call("admin_set_round", { p_round: r.id, p_action: "close" }, r.seq + "판을 마감했어요."); });
+          } }, "마감하기"));
+        }
+        return h("div", { class: "couple" },
+          h("div", { class: "row between" }, h("strong", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + cls }, label)),
+          h("p", { class: "muted small" }, "보내기 " + r.max_send + "통 · 받기 " + r.max_recv + "통 · 애인에게 " + (r.allow_partner ? "가능" : "불가") + " · " + (r.reveal_on_close ? "마감 후 공개" : "바로 공개")),
+          r.status === "draft" ? null : h("p", { class: "small" }, st.players.length + "명 중 " + r.senders + "명이 편지를 보냈어요."),
+          acts.length ? h("div", { class: "row" }, acts) : null);
+      }) : h("div", { class: "notice" }, "아직 만든 판이 없어요. 아래에서 첫 판을 만들어주세요."));
+    }
+  }
+  function refresh() {
+    return rpc("admin_state", { p_code: CODE, p_token: token }).then(function (r) {
+      if (!r.ok) {
+        if (r.error === "auth") { store.del("swap:" + CODE + ":a"); stopLoop(); viewAdminLogin(); return false; }
+        return true;
+      }
+      paint(r); return true;
+    });
+  }
+  loop(refresh);
+}
+
+if (!CODE) viewCreate();
+else if (IS_HOST) viewAdmin();
+else viewPlayer();
+</script>
+</body>
+</html>
