@@ -166,7 +166,8 @@ button.banner { width: 100%; text-align: left; color: #fff; background: var(--ro
 #fate .eyebrow { color: #f3c9d6; font-size: 15px; }
 #fate .who { font-size: 22px; font-weight: 700; color: #ffd3e0; overflow-wrap: anywhere; }
 #fate .fated { font-size: 32px; font-weight: 700; color: #ffe9a8; text-shadow: 3px 3px 0 var(--rose-deep); animation: pulse 1.2s ease-in-out infinite; }
-#fate .sub { font-size: 14px; color: #e9dcef; }
+#fate .tease { font-size: 20px; font-weight: 700; color: #fff; }
+#fate .sub { font-size: 13px; color: #cdbbd6; }
 #fate .rz { position: absolute; width: 48px; height: 48px; background: var(--rose-art) center / contain no-repeat; image-rendering: pixelated; animation: sway 3s ease-in-out infinite; }
 #fate .r1 { top: -20px; left: -16px; } #fate .r2 { top: -20px; right: -16px; scale: -1 1; }
 #fate .r3 { bottom: -20px; left: -16px; } #fate .r4 { bottom: -20px; right: -16px; scale: -1 1; }
@@ -410,10 +411,10 @@ function celebrate(names) {
   f.appendChild(h("div", { class: "frame" },
     h("i", { class: "rz r1" }), h("i", { class: "rz r2" }), h("i", { class: "rz r3" }), h("i", { class: "rz r4" }),
     h("div", { class: "bigcrown" }),
-    h("p", { class: "eyebrow" }, "운명의 실이 이어졌습니다"),
     h("p", { class: "who" }, names.join(" · ") + " 님과"),
     h("p", { class: "fated" }, "매칭되었습니다"),
-    h("p", { class: "sub" }, "두 분의 마음이 서로를 가리켰습니다. 이 사실은 오직 두 분만 알고 있어요."),
+    h("p", { class: "tease" }, "둘이 마사지라도 하러 들어가야겠는데여🫪😘"),
+    h("p", { class: "sub" }, "이 화면은 두 분에게만 보여요."),
     h("button", { class: "primary big", type: "button", onclick: function () { f.remove(); } }, "마음에 간직하기")));
   document.body.appendChild(f);
 }
