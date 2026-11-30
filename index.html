@@ -137,6 +137,29 @@ h3::after { animation: twinkle 1.6s steps(3) infinite .8s; }
 .banner { animation: pulse 1.2s ease-in-out infinite; }
 .banner::before { animation: sway 1.6s ease-in-out infinite; }
 .letter { animation: pop .35s ease-out both; }
+
+.prompt { background: #fff6dc; border: 2px solid var(--line); box-shadow: inset 0 0 0 2px var(--gilt); padding: 8px 12px; font-weight: 700; }
+.letter button, .letter .guessline { display: block; margin-top: 10px; white-space: normal; }
+.guessline { font-size: 14px; font-weight: 700; }
+.guessline.good { color: var(--ok); }
+.guessline.bad { color: var(--rose-deep); }
+button.banner { width: 100%; text-align: left; color: #fff; background: var(--rose); }
+.optbox { border: 2px dashed var(--line); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#fate { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 28px; text-align: center; color: #fff; overflow: hidden;
+  background: linear-gradient(rgba(42, 26, 51, .66), rgba(42, 26, 51, .9)), url("poster.jpg") center / cover no-repeat; }
+#fate .frame { position: relative; z-index: 1; width: 100%; max-width: 400px; padding: 34px 22px 26px; display: flex; flex-direction: column; gap: 12px; align-items: center;
+  background: rgba(42, 26, 51, .66); border: 2px solid var(--gilt); box-shadow: inset 0 0 0 4px rgba(42, 26, 51, .7), inset 0 0 0 6px var(--gilt), 0 0 0 5px rgba(217, 178, 92, .28); animation: pop .5s ease-out both; }
+#fate .bigcrown { width: 120px; height: 80px; background: var(--crown) center / contain no-repeat; image-rendering: pixelated; animation: bobY 2s steps(4) infinite; }
+#fate .eyebrow { color: #f3c9d6; font-size: 15px; }
+#fate .who { font-size: 22px; font-weight: 700; color: #ffd3e0; overflow-wrap: anywhere; }
+#fate .fated { font-size: 32px; font-weight: 700; color: #ffe9a8; text-shadow: 3px 3px 0 var(--rose-deep); animation: pulse 1.2s ease-in-out infinite; }
+#fate .sub { font-size: 14px; color: #e9dcef; }
+#fate .rz { position: absolute; width: 48px; height: 48px; background: var(--rose-art) center / contain no-repeat; image-rendering: pixelated; animation: sway 3s ease-in-out infinite; }
+#fate .r1 { top: -20px; left: -16px; } #fate .r2 { top: -20px; right: -16px; scale: -1 1; }
+#fate .r3 { bottom: -20px; left: -16px; } #fate .r4 { bottom: -20px; right: -16px; scale: -1 1; }
+#fate .spk { position: absolute; width: 16px; height: 16px; background: var(--spark) center / contain no-repeat; image-rendering: pixelated; animation: twinkle 1.4s steps(3) infinite; }
+#fate .pt { position: absolute; top: -24px; width: 16px; height: 16px; background: var(--petal) center / contain no-repeat; image-rendering: pixelated; animation: fall linear infinite; }
+@keyframes bobY { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { #petals { display: none; } *, *::before, *::after { animation: none !important; } button:active:not(:disabled) { transform: none; } }
 </style>
 </head>
@@ -177,8 +200,19 @@ var ERR = {
   already: "이번 판에 이미 이 사람에게 보냈어요.",
   send_limit: "이번 판에 보낼 수 있는 편지를 모두 보냈어요.",
   full: "방금 마감됐어요. 다른 사람을 골라주세요.",
+  too_long_opt: "주제는 80자, 상점·벌칙·대가는 40자까지 쓸 수 있어요.",
+  no_letter: "편지를 찾을 수 없어요.",
+  guess_off: "이 판은 추리 게임을 하지 않아요.",
+  sealed: "편지가 열린 뒤에 추리할 수 있어요.",
+  guessed: "이 편지는 이미 추리했어요.",
+  known: "이미 보낸 사람을 알고 있는 편지예요.",
+  peek_off: "이 판은 엿보기를 할 수 없어요.",
+  no_partner: "커플로 등록되어 있지 않아요.",
+  peek_done: "이 판은 이미 요청했어요.",
+  no_request: "답할 요청이 없어요.",
   network: "연결이 불안정해요. 잠시 뒤에 다시 해주세요."
 };
+function paren(t) { return t ? " (" + t + ")" : ""; }
 function msg(code) { return ERR[code] || "문제가 생겼어요. 다시 해주세요."; }
 
 function rpc(fn, args) {
@@ -251,6 +285,28 @@ function loop(fn) { stopLoop(); (function run() { fn().then(function (keep) { if
 function inviteUrl() { return location.origin + location.pathname + "?room=" + encodeURIComponent(CODE); }
 function entry(on) { document.body.classList.toggle("entry", !!on); }
 function poster() { return h("img", { class: "poster", src: "poster.jpg", alt: "스왑 연애 포스터", width: "1024", height: "1536" }); }
+
+function celebrate(names) {
+  var old = $("fate"); if (old) old.remove();
+  var f = h("div", { id: "fate", role: "dialog", "aria-modal": "true" }), i, e;
+  for (i = 0; i < 18; i++) {
+    e = h("i", { class: "spk" }); e.style.left = Math.round(Math.random() * 96) + "%"; e.style.top = Math.round(Math.random() * 96) + "%";
+    e.style.animationDelay = (-Math.random() * 1.4).toFixed(2) + "s"; f.appendChild(e);
+  }
+  for (i = 0; i < 12; i++) {
+    e = h("i", { class: "pt" }); e.style.left = Math.round(Math.random() * 100) + "%";
+    e.style.animationDuration = (6 + Math.random() * 6).toFixed(1) + "s"; e.style.animationDelay = (-Math.random() * 12).toFixed(1) + "s"; f.appendChild(e);
+  }
+  f.appendChild(h("div", { class: "frame" },
+    h("i", { class: "rz r1" }), h("i", { class: "rz r2" }), h("i", { class: "rz r3" }), h("i", { class: "rz r4" }),
+    h("div", { class: "bigcrown" }),
+    h("p", { class: "eyebrow" }, "운명의 실이 이어졌습니다"),
+    h("p", { class: "who" }, names.join(" · ") + " 님과"),
+    h("p", { class: "fated" }, "매칭되었습니다"),
+    h("p", { class: "sub" }, "두 분의 마음이 서로를 가리켰습니다. 이 사실은 오직 두 분만 알고 있어요."),
+    h("button", { class: "primary big", type: "button", onclick: function () { f.remove(); } }, "마음에 간직하기")));
+  document.body.appendChild(f);
+}
 
 /* ---------------- 방 만들기 ---------------- */
 function viewCreate() {
@@ -329,7 +385,7 @@ function viewPlayer() {
   entry(false);
   var token = store.get("swap:" + CODE + ":p");
   if (!token) return viewPick();
-  var S = { st: null, target: null, sending: false, keyRound: "", keyHist: "" };
+  var S = { st: null, target: null, sending: false, keyRound: "", keyHist: "", seen: {} };
   var titleEl = h("h1", {}, "스왑 연애");
   var meEl = h("span", { class: "muted" }, "");
   var roundEl = h("div", { class: "panel" }, h("p", { class: "muted" }, "불러오는 중…"));
@@ -364,7 +420,7 @@ function viewPlayer() {
   function paint() {
     var st = S.st; if (!st) return;
     titleEl.textContent = st.room.title; document.title = st.room.title;
-    meEl.textContent = st.me.name + " 님으로 입장했어요";
+    meEl.textContent = st.me.name + " 님으로 입장했어요" + (st.me.good || st.me.bad || st.me.peeks ? " · 상점 " + st.me.good + " · 벌칙 " + st.me.bad + (st.me.peeks ? " · 엿보기 대가 " + st.me.peeks : "") : "");
     var o = st.open;
     var keyRound = JSON.stringify(o) + "|" + S.target;
     if (keyRound !== S.keyRound) {
@@ -376,11 +432,14 @@ function viewPlayer() {
         var left = o.max_send - o.sent_count;
         setKids(roundEl, [
           h("div", { class: "row between" }, h("h2", {}, o.seq + "판 · " + o.title), h("span", { class: "pill live" }, "진행 중")),
+          o.prompt ? h("div", { class: "prompt" }, "이번 판 주제: " + o.prompt) : null,
           h("ul", { class: "rules" },
             h("li", {}, "보낼 수 있는 편지 " + o.max_send + "통 중 " + left + "통 남았어요."),
             h("li", {}, "한 사람이 받을 수 있는 편지는 " + o.max_recv + "통까지예요. 선착순으로 마감돼요."),
             o.allow_partner ? null : h("li", {}, "이번 판은 내 애인에게 보낼 수 없어요."),
-            h("li", {}, o.reveal_on_close ? "받은 편지는 판이 마감되면 한꺼번에 열려요." : "받은 편지는 도착하는 대로 볼 수 있어요.")),
+            h("li", {}, o.reveal_on_close ? "받은 편지는 판이 마감되면 한꺼번에 열려요." : "받은 편지는 도착하는 대로 볼 수 있어요."),
+            o.guess_enabled ? h("li", {}, "추리 게임: 받은 편지의 보낸 사람을 맞히면 상점 +1" + paren(o.reward_text) + ", 틀리면 벌칙 +1" + paren(o.penalty_text) + ".") : null,
+            o.peek_enabled ? h("li", {}, "마감 뒤 애인 편지 엿보기를 요청할 수 있어요. 대가" + (o.peek_cost ? ": " + o.peek_cost : "가 있어요") + ".") : null),
           left <= 0 ? h("div", { class: "notice" }, "이번 판 편지를 모두 보냈어요. 마감을 기다려주세요.") :
             h("div", { class: "stack" }, h("h3", {}, "누구에게 보낼까요?"),
               o.candidates.length ? h("div", { class: "names" }, o.candidates.map(function (c) {
@@ -391,6 +450,7 @@ function viewPlayer() {
         ]);
       }
     }
+    area.placeholder = o && o.prompt ? "주제: " + o.prompt : "마음을 적어주세요. 보낸 사람은 공개되지 않아요.";
     var c = cand();
     if (o && c && o.max_send - o.sent_count > 0) {
       composeEl.style.display = "flex";
@@ -409,18 +469,74 @@ function viewPlayer() {
         var recv;
         if (r.sealed) recv = h("div", { class: "notice" }, "받은 편지는 판이 마감되면 열려요.");
         else if (!r.received.length) recv = h("p", { class: "muted" }, r.status === "closed" ? "이번 판에 받은 편지가 없어요." : "아직 받은 편지가 없어요.");
-        else recv = r.received.map(function (l) {
-          return h("div", { class: "letter" + (l.from ? " match" : "") }, h("span", { class: "tag" }, l.from ? l.from + " 님이 보낸 편지 (서로 지목)" : "익명의 편지"), l.body);
-        });
+        else recv = r.received.map(function (l) { return letterNode(r, l); });
         return h("div", { class: "panel" },
           h("div", { class: "row between" }, h("h2", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + (r.status === "open" ? "live" : "done") }, r.status === "open" ? "진행 중" : "마감")),
-          r.matches.map(function (n) { return h("div", { class: "banner" }, n + " 님과 서로 편지를 보냈어요!"); }),
+          r.prompt ? h("div", { class: "prompt" }, "주제: " + r.prompt) : null,
+          r.matches.length ? h("button", { class: "banner", type: "button", onclick: function () { celebrate(r.matches); } }, r.matches.join(" · ") + " 님과 매칭되었습니다") : null,
           h("h3", {}, "받은 편지"), recv,
           h("h3", {}, "내가 보낸 편지"),
           r.sent.length ? r.sent.map(function (l) { return h("div", { class: "letter" }, h("span", { class: "tag" }, l.to + " 님에게"), l.body); })
-            : h("p", { class: "muted" }, "보낸 편지가 없어요."));
+            : h("p", { class: "muted" }, "보낸 편지가 없어요."),
+          peekNode(r));
       }));
     }
+    st.rounds.forEach(function (r) {
+      if (r.status !== "closed" || !r.matches.length) return;
+      var k = "swap:" + CODE + ":m:" + r.id;
+      if (S.seen[k] || store.get(k)) return;
+      S.seen[k] = 1; store.set(k, "1"); celebrate(r.matches);
+    });
+  }
+  function letterNode(r, l) {
+    var tag = l.mutual ? l.from + " 님이 보낸 편지 (서로 지목)" : l.from ? l.from + " 님이 보낸 편지 (추리 정답)" : "익명의 편지";
+    var extra = null;
+    if (l.guess_name) extra = h("p", { class: "guessline " + (l.guess_ok ? "good" : "bad") },
+      "내 추리: " + l.guess_name + " 님 → " + (l.guess_ok ? "정답! 상점 +1" + paren(r.reward_text) : "오답. 벌칙 +1" + paren(r.penalty_text)));
+    else if (l.can_guess) extra = h("button", { class: "mini", type: "button", onclick: function () { guessModal(r, l); } }, "누가 보냈을까? 추리하기");
+    return h("div", { class: "letter" + (l.mutual ? " match" : "") }, h("span", { class: "tag" }, tag), l.body, extra);
+  }
+  function guessModal(r, l) {
+    var grid = h("div", { class: "names" }, S.st.people.map(function (p) {
+      return h("button", { type: "button", onclick: function () {
+        confirmBox(p.name + " 님으로 추리할까요?", h("p", { class: "muted" }, "편지 한 통에 한 번만 추리할 수 있어요."), "추리하기", function () {
+          rpc("guess_sender", { p_code: CODE, p_token: token, p_key: l.key, p_guess: p.id }).then(function (res) {
+            if (!res.ok) toast(msg(res.error));
+            else toast(res.correct ? "정답! 상점 +1" + paren(r.reward_text) : "오답. 벌칙 +1" + paren(r.penalty_text));
+            refresh();
+          });
+        });
+      } }, p.name);
+    }));
+    openModal("누가 보냈을까?", h("div", { class: "stack" }, h("p", { class: "muted" }, "맞히면 상점 +1" + paren(r.reward_text) + ", 틀리면 벌칙 +1" + paren(r.penalty_text)), grid), [{ label: "닫기", fn: closeModal }]);
+  }
+  function peekNode(r) {
+    var pn = S.st.me.partner_name;
+    if (!r.peek_enabled || r.status !== "closed" || !pn) return null;
+    function done(res) { if (!res.ok) toast(msg(res.error)); refresh(); }
+    function ask() {
+      confirmBox("엿보기 요청", h("p", {}, pn + " 님이 이번 판에 누구에게 보냈는지 요청할까요? 허락받으면 대가를 치러야 해요" + paren(r.peek_cost) + ". 판마다 한 번만 요청할 수 있어요."), "요청하기", function () {
+        rpc("peek_request", { p_code: CODE, p_token: token, p_round: r.id }).then(done);
+      });
+    }
+    function answer(ok) { rpc("peek_answer", { p_code: CODE, p_token: token, p_round: r.id, p_accept: ok }).then(done); }
+    var kids = [h("h3", {}, "애인 편지 엿보기")];
+    if (r.peek_in === "pending") kids.push(h("div", { class: "notice stack" },
+      h("p", {}, pn + " 님이 이번 판에 내가 누구에게 보냈는지 보고 싶어 해요. 허락하면 받는 사람 이름만 공개되고, " + pn + " 님이 대가를 치러요" + paren(r.peek_cost) + "."),
+      h("div", { class: "row" },
+        h("button", { class: "primary", type: "button", onclick: function () { answer(true); } }, "허락"),
+        h("button", { type: "button", onclick: function () { answer(false); } }, "거절"))));
+    else if (r.peek_in === "accepted") kids.push(h("p", { class: "muted" }, pn + " 님의 엿보기를 허락했어요."));
+    else if (r.peek_in === "declined") kids.push(h("p", { class: "muted" }, pn + " 님의 엿보기를 거절했어요."));
+    if (!r.peek) kids.push(h("div", { class: "stack" },
+      h("p", { class: "muted" }, pn + " 님이 누구에게 보냈는지 볼 수 있어요. " + pn + " 님이 허락해야 하고, 허락받으면 대가를 치러요" + paren(r.peek_cost) + "."),
+      h("button", { type: "button", onclick: ask }, "엿보기 요청하기")));
+    else if (r.peek.status === "pending") kids.push(h("p", { class: "muted" }, pn + " 님의 답을 기다리는 중이에요."));
+    else if (r.peek.status === "declined") kids.push(h("p", { class: "muted" }, pn + " 님이 거절했어요. 대가는 없어요."));
+    else kids.push(h("div", { class: "notice" },
+      h("p", {}, r.peek.names.length ? pn + " 님이 보낸 사람: " + r.peek.names.join(", ") : pn + " 님은 이번 판에 편지를 보내지 않았어요."),
+      h("p", { class: "warn" }, "치를 대가" + (r.peek_cost ? ": " + r.peek_cost : "가 있어요. 진행자에게 물어보세요."))));
+    return h("div", { class: "stack" }, kids);
   }
   function refresh() {
     return rpc("player_state", { p_code: CODE, p_token: token }).then(function (r) {
@@ -492,15 +608,30 @@ function viewAdmin() {
   var rRecv = h("input", { type: "number", id: "rRecv", min: "1", max: "30", value: "2", inputmode: "numeric" });
   var rPartner = h("input", { type: "checkbox", id: "rPartner" });
   var rSeal = h("input", { type: "checkbox", id: "rSeal", checked: true });
+  var rPrompt = h("input", { type: "text", id: "rPrompt", maxlength: "80", placeholder: "예: 오늘 가장 설렌 순간" });
+  var rGuess = h("input", { type: "checkbox", id: "rGuess" });
+  var rReward = h("input", { type: "text", id: "rReward", maxlength: "40", placeholder: "예: 벌주 면제권 1장" });
+  var rPenalty = h("input", { type: "text", id: "rPenalty", maxlength: "40", placeholder: "예: 원샷" });
+  var rPeek = h("input", { type: "checkbox", id: "rPeek" });
+  var rPeekCost = h("input", { type: "text", id: "rPeekCost", maxlength: "40", placeholder: "예: 회비 5천 원 추가" });
+  var guessBox = h("div", { class: "optbox", style: "display:none" }, h("label", {}, "맞히면 받는 상점", rReward), h("label", {}, "틀리면 받는 벌칙", rPenalty));
+  var peekBox = h("div", { class: "optbox", style: "display:none" }, h("label", {}, "엿본 사람이 치를 대가", rPeekCost));
+  rGuess.addEventListener("change", function () { guessBox.style.display = rGuess.checked ? "flex" : "none"; });
+  rPeek.addEventListener("change", function () { peekBox.style.display = rPeek.checked ? "flex" : "none"; });
   var roundForm = h("form", { class: "stack", onsubmit: function (e) {
     e.preventDefault();
     call("admin_save_round", { p_round: null, p_title: rTitle.value, p_max_send: parseInt(rSend.value, 10) || 0, p_max_recv: parseInt(rRecv.value, 10) || 0,
-      p_allow_partner: rPartner.checked, p_reveal_on_close: rSeal.checked }).then(function (r) { if (r.ok) rTitle.value = ""; });
+      p_allow_partner: rPartner.checked, p_reveal_on_close: rSeal.checked,
+      p_prompt: rPrompt.value, p_guess_enabled: rGuess.checked, p_reward_text: rReward.value, p_penalty_text: rPenalty.value,
+      p_peek_enabled: rPeek.checked, p_peek_cost: rPeekCost.value }).then(function (r) { if (r.ok) { rTitle.value = ""; rPrompt.value = ""; } });
   } },
     h("label", {}, "판 제목", rTitle),
     h("div", { class: "grid2" }, h("label", {}, "1명이 보낼 수 있는 편지", rSend), h("label", {}, "1명이 받을 수 있는 편지", rRecv)),
     h("label", { class: "check" }, rPartner, "내 애인에게 보내기 허용"),
     h("label", { class: "check" }, rSeal, "받은 편지는 마감 후 한꺼번에 공개"),
+    h("label", {}, "편지 주제 (선택)", rPrompt),
+    h("label", { class: "check" }, rGuess, "발신자 추리 게임 (맞히면 상점, 틀리면 벌칙)"), guessBox,
+    h("label", { class: "check" }, rPeek, "애인 편지 엿보기 (애인이 허락하면 공개)"), peekBox,
     h("button", { type: "submit" }, "판 만들기"));
 
   var link = h("div", { class: "linkbox" }, inviteUrl());
@@ -519,7 +650,7 @@ function viewAdmin() {
 
   function person(p) {
     return h("div", { class: "person" }, h("span", { class: "dot" + (p.locked ? " lock" : p.claimed ? " on" : "") }),
-      h("strong", {}, p.name), h("span", { class: "muted small" }, (p.gender === "M" ? "남" : "여") + " · " + (p.locked ? "PIN 잠김" : p.claimed ? "입장함" : "미입장")),
+      h("strong", {}, p.name), h("span", { class: "muted small" }, (p.gender === "M" ? "남" : "여") + " · " + (p.locked ? "PIN 잠김" : p.claimed ? "입장함" : "미입장") + (p.good || p.bad || p.peeks ? " · 상점 " + p.good + " · 벌칙 " + p.bad + (p.peeks ? " · 엿보기 대가 " + p.peeks : "") : "")),
       h("button", { class: "mini", type: "button", onclick: function () {
         confirmBox("PIN 초기화", h("p", {}, p.name + " 님의 PIN을 지울까요? 다음 입장 때 새로 정하게 돼요."), "초기화", function () { call("admin_reset_pin", { p_player: p.id }, "PIN을 초기화했어요."); });
       } }, "PIN 초기화"));
@@ -563,6 +694,9 @@ function viewAdmin() {
         return h("div", { class: "couple" },
           h("div", { class: "row between" }, h("strong", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + cls }, label)),
           h("p", { class: "muted small" }, "보내기 " + r.max_send + "통 · 받기 " + r.max_recv + "통 · 애인에게 " + (r.allow_partner ? "가능" : "불가") + " · " + (r.reveal_on_close ? "마감 후 공개" : "바로 공개")),
+          r.prompt ? h("p", { class: "small" }, "주제: " + r.prompt) : null,
+          r.guess_enabled ? h("p", { class: "small" }, "추리 게임: 상점 " + (r.reward_text || "미정") + " / 벌칙 " + (r.penalty_text || "미정")) : null,
+          r.peek_enabled ? h("p", { class: "small" }, "엿보기: 대가 " + (r.peek_cost || "미정")) : null,
           r.status === "draft" ? null : h("p", { class: "small" }, st.players.length + "명 중 " + r.senders + "명이 편지를 보냈어요."),
           acts.length ? h("div", { class: "row" }, acts) : null);
       }) : h("div", { class: "notice" }, "아직 만든 판이 없어요. 아래에서 첫 판을 만들어주세요."));
