@@ -86,8 +86,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border: 2px solid #fff; max-width: calc(100% - 32px); z-index: 30; display: none; text-align: center; }
 #modal { position: fixed; inset: 0; background: rgba(51, 32, 63, .55); z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px; }
 #modal .panel { width: 100%; max-width: 420px; max-height: 88vh; overflow: auto; }
-#splash { position: fixed; inset: 0; z-index: 40; background: #2a1a33 url("poster.jpg") center / cover no-repeat; display: flex; align-items: flex-end; justify-content: center; padding: 24px 24px calc(36px + env(safe-area-inset-bottom, 0px)); }
-#splash button { max-width: 360px; }
+body.entry::before { background-image: url("poster.jpg"); background-position: center top; }
+body.entry::after { background: linear-gradient(to bottom, rgba(42, 26, 51, 0) 45%, rgba(42, 26, 51, .45) 100%); }
+body.entry #app { min-height: 100vh; min-height: 100dvh; justify-content: flex-end; padding-top: 40vh; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+body.entry .panel { background: rgba(255, 252, 255, .88); }
+body.entry footer button.ghost { color: #fff; text-shadow: 0 1px 3px rgba(42, 26, 51, .9); }
 footer { text-align: center; }
 @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
 </style>
@@ -200,12 +203,7 @@ var timer = null;
 function stopLoop() { clearTimeout(timer); timer = null; }
 function loop(fn) { stopLoop(); (function run() { fn().then(function (keep) { if (keep !== false) timer = setTimeout(run, POLL_MS); }); })(); }
 function inviteUrl() { return location.origin + location.pathname + "?room=" + encodeURIComponent(CODE); }
-var splashShown = false;
-function showSplash() {
-  if (splashShown) return; splashShown = true;
-  var s = h("div", { id: "splash" }, h("button", { class: "primary big", type: "button", onclick: function () { s.remove(); } }, "입장하기"));
-  document.body.appendChild(s);
-}
+function entry(on) { document.body.classList.toggle("entry", !!on); }
 function poster() { return h("img", { class: "poster", src: "poster.jpg", alt: "스왑 연애 포스터", width: "1024", height: "1536" }); }
 
 /* ---------------- 방 만들기 ---------------- */
@@ -226,7 +224,7 @@ function viewCreate() {
     h("label", {}, "모임 이름", title),
     h("label", {}, "진행자 비밀번호 (4자 이상, 진행자만 알고 있기)", pw),
     btn);
-  showSplash();
+  entry(true);
   setKids($("app"), [h("div", { class: "panel" },
     h("h1", {}, "익명 편지 게임 방 만들기"),
     h("p", { class: "muted" }, "방을 만들면 초대 링크가 생겨요. 링크를 받은 사람만 들어올 수 있어요."),
@@ -237,7 +235,7 @@ function viewCreate() {
 function viewPick() {
   var list = h("div", { class: "stack" }, h("p", { class: "muted" }, "명단을 불러오는 중…"));
   var head = h("h1", {}, "스왑 연애");
-  showSplash();
+  entry(true);
   setKids($("app"), [h("div", { class: "panel" }, head,
     h("p", {}, "내 이름을 골라주세요."), list),
     h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE + "&host=1"; } }, "진행자 화면"))]);
@@ -282,6 +280,7 @@ function pinModal(p) {
 
 /* ---------------- 참가자: 메인 ---------------- */
 function viewPlayer() {
+  entry(false);
   var token = store.get("swap:" + CODE + ":p");
   if (!token) return viewPick();
   var S = { st: null, target: null, sending: false, keyRound: "", keyHist: "" };
@@ -407,6 +406,7 @@ function viewPlayer() {
 
 /* ---------------- 진행자 ---------------- */
 function viewAdminLogin() {
+  entry(true);
   stopLoop();
   var pw = h("input", { type: "password", id: "adminPw", autocomplete: "current-password" });
   var form = h("form", { class: "stack", onsubmit: function (e) {
@@ -420,6 +420,7 @@ function viewAdminLogin() {
     h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면으로"))]);
 }
 function viewAdmin() {
+  entry(false);
   var token = store.get("swap:" + CODE + ":a");
   if (!token) return viewAdminLogin();
   var titleEl = h("h1", {}, "진행자 화면");
