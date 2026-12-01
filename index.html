@@ -77,6 +77,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .names button .sub { font-size: 12px; font-weight: 400; color: var(--muted); }
 .names button.sel { background: var(--rose); color: #fff; }
 .names button.sel .sub { color: #fff; }
+.names button.no { background: #33203f; color: #fff; }
+.names button.no .sub { color: #fff; }
+.hostgrid { display: grid; gap: 6px; }
+.hostgrid .couple { display: block; }
+.tag { display: inline-block; padding: 1px 6px; margin: 2px 4px 2px 0; border: 2px solid var(--ink); background: #fff; font-size: 13px; }
+.tag.like { background: var(--rose); color: #fff; }
+.tag.no { background: #33203f; color: #fff; }
 .letter { background: #fffaf3; border: 2px solid var(--line); padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
 .letter .tag { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .letter.match { background: #ffe9f1; }
@@ -651,12 +658,14 @@ function viewPlayer() {
     titleEl.textContent = st.room.title; document.title = st.room.title;
     meEl.textContent = st.me.name + " 님으로 입장했어요" + (st.me.good || st.me.bad || st.me.peeks ? " · 상점 " + st.me.good + " · 벌칙 " + st.me.bad + (st.me.peeks ? " · 엿보기 대가 " + st.me.peeks : "") : "");
     var o = st.open;
-    var keyRound = JSON.stringify(o) + "|" + S.target + "|" + JSON.stringify(S.ranks) + "|" + JSON.stringify(o ? (st.ext || {})[o.id] : null);
+    var keyRound = JSON.stringify(o) + "|" + S.target + "|" + JSON.stringify([S.ranks, S.likes, S.dislikes]) + "|" + JSON.stringify(o ? (st.ext || {})[o.id] : null);
     if (keyRound !== S.keyRound) {
       S.keyRound = keyRound;
       if (!o) {
         S.target = null;
         setKids(roundEl, [h("h2", {}, "대기 중"), h("div", { class: "waitbox" }, h("i", { class: "ic ic-env" }), h("div", {}, h("p", {}, "진행자가 판을 시작하길 기다리는 중이에요."), h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")))), h("p", { class: "muted" }, "판이 시작되면 이 화면이 자동으로 바뀌어요.")]);
+      } else if (o.mode === "host") {
+        renderHost(o);
       } else if (o.mode === "rank") {
         renderRank(o);
       } else {
@@ -700,6 +709,9 @@ function viewPlayer() {
       S.keyHist = keyHist;
       setKids(histEl, st.rounds.map(function (r) {
         var recv;
+        if (r.mode === "host") return h("div", { class: "panel" },
+          h("div", { class: "row between" }, h("h2", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + (r.status === "open" ? "live" : "done") }, r.status === "open" ? "진행 중" : "마감")),
+          h("p", { class: "muted" }, "이번 판은 진행자만 보는 판이에요. 고른 내용은 누구에게도 공개되지 않아요."));
         if (r.mode === "rank") {
           var pair = ((st.ext || {})[r.id] || {}).pair;
           return h("div", { class: "panel" },
@@ -750,6 +762,37 @@ function viewPlayer() {
       if (S.seen[k] || store.get(k)) return;
       S.seen[k] = 1; store.set(k, "1"); celebrate(r.matches, matchNotes(r.matches));
     });
+  }
+  function renderHost(o) {
+    var e = (S.st.ext || {})[o.id] || {}, sl = e.my_likes || [], sd = e.my_dislikes || [];
+    if (S.likes == null || S.pickRound !== o.id) { S.likes = sl.slice(); S.dislikes = sd.slice(); S.pickRound = o.id; }
+    function norm(a) { return JSON.stringify(a.slice().sort()); }
+    var dirty = norm(S.likes) !== norm(sl) || norm(S.dislikes) !== norm(sd);
+    setKids(roundEl, [
+      h("div", { class: "row between" }, h("h2", {}, o.seq + "판 · " + o.title), h("span", { class: "pill live" }, "진행 중")),
+      o.prompt ? h("div", { class: "prompt" }, "이번 판 주제: " + o.prompt) : null,
+      h("ul", { class: "rules" },
+        h("li", {}, "이번 판은 진행자만 봐요. 다른 참가자에게는 아무것도 공개되지 않아요."),
+        h("li", {}, "이름을 한 번 누르면 좋은 사람, 한 번 더 누르면 피하고 싶은 사람, 또 누르면 취소예요."),
+        h("li", {}, "좋은 사람 최대 " + o.max_send + "명, 피하고 싶은 사람 최대 3명. 아무도 안 골라도 돼요.")),
+      o.candidates.length ? h("div", { class: "names" }, o.candidates.map(function (c) {
+        var li = S.likes.indexOf(c.id), di = S.dislikes.indexOf(c.id);
+        return h("button", { type: "button", class: li >= 0 ? "sel" : di >= 0 ? "no" : "", onclick: function () {
+          if (li >= 0) { S.likes.splice(li, 1); if (S.dislikes.length < 3) S.dislikes.push(c.id); }
+          else if (di >= 0) S.dislikes.splice(di, 1);
+          else if (S.likes.length < o.max_send) S.likes.push(c.id);
+          else if (S.dislikes.length < 3) S.dislikes.push(c.id);
+          else return toast("더 고를 수 없어요. 먼저 다른 사람을 취소해주세요.");
+          S.keyRound = ""; paint();
+        } }, c.name, h("span", { class: "sub" }, li >= 0 ? "좋아요" : di >= 0 ? "피하고 싶어요" : (c.partner ? "내 애인" : "")));
+      })) : h("p", { class: "muted" }, "고를 수 있는 사람이 아직 없어요."),
+      e.picked && !dirty ? h("div", { class: "notice" }, "진행자에게 전달했어요. 마감 전까지 바꿀 수 있어요.") : null,
+      h("button", { class: "primary big", type: "button", disabled: !!e.picked && !dirty, onclick: function () {
+        rpc("submit_picks", { p_code: CODE, p_token: token, p_likes: S.likes, p_dislikes: S.dislikes }).then(function (r) {
+          if (!r.ok) return toast(msg(r.error)); toast("진행자에게만 전달했어요."); S.keyRound = ""; refresh();
+        });
+      } }, e.picked ? (dirty ? "다시 전달" : "전달 완료") : "진행자에게 전달")
+    ]);
   }
   function renderRank(o) {
     var saved = ((S.st.ext || {})[o.id] || {}).my_ranks || [];
@@ -919,7 +962,7 @@ function viewAdmin() {
   var peekBox = h("div", { class: "optbox", style: "display:none" }, h("label", {}, "엿본 사람이 치를 대가", rPeekCost));
   rGuess.addEventListener("change", function () { guessBox.style.display = rGuess.checked ? "flex" : "none"; });
   rPeek.addEventListener("change", function () { peekBox.style.display = rPeek.checked ? "flex" : "none"; });
-  var rMode = h("select", { id: "rMode" }, h("option", { value: "free" }, "자유 지목 (편지 보내기)"), h("option", { value: "rank" }, "순위 지목 자동 배정 (1~3지망 → 전원 짝짓기)"));
+  var rMode = h("select", { id: "rMode" }, h("option", { value: "free" }, "자유 지목 (편지 보내기)"), h("option", { value: "rank" }, "순위 지목 자동 배정 (1~3지망 → 전원 짝짓기)"), h("option", { value: "host" }, "진행자만 보는 판 (좋은 사람·싫은 사람 → 진행자만 확인)"));
   var rCouple = h("input", { type: "checkbox", id: "rCouple" });
   var avoidEl = h("div", { class: "stack" });
   var rNamed = h("input", { type: "checkbox", id: "rNamed" });
@@ -1014,6 +1057,42 @@ function viewAdmin() {
       })) : h("div", { class: "notice" }, "아래에 커플명을 적어 커플을 추가해주세요. 남자·여자 이름은 참가자가 들어와서 적어요."));
     }
     function ex(r) { return (st.ext || {})[r.id] || {}; }
+    function hostBoard(r) {
+      var ppl = (st.people || []).filter(function (q) { return q.name; }), nm = {}, picks = ex(r).picks || [];
+      ppl.forEach(function (q) { nm[q.id] = q.name; });
+      var like = {}, bad = {};
+      picks.forEach(function (k) { (k.k === "like" ? like : bad)[k.f + ">" + k.t] = 1; });
+      (st.avoid_ids || []).forEach(function (a) { bad[a[0] + ">" + a[1]] = 1; });
+      function L(a, b) { return like[a + ">" + b]; }
+      function B(a, b) { return bad[a + ">" + b] || bad[b + ">" + a]; }
+      var men = ppl.filter(function (q) { return q.gender === "M" || q.gender === "m" || q.gender === "male"; }), women = ppl.filter(function (q) { return men.indexOf(q) < 0; });
+      var rows = ppl.map(function (q) {
+        var ls = picks.filter(function (k) { return k.f === q.id && k.k === "like"; }), ds = Object.keys(bad).filter(function (k) { return k.indexOf(q.id + ">") === 0; }).map(function (k) { return k.split(">")[1]; });
+        return h("div", { class: "couple" }, h("strong", {}, q.name), h("div", {},
+          ls.map(function (k) { return h("span", { class: "tag like" }, "좋아요 " + (nm[k.t] || "?") + (L(k.t, q.id) ? " (서로)" : "")); }),
+          ds.map(function (t) { return h("span", { class: "tag no" }, "피함 " + (nm[t] || "?")); }),
+          !ls.length && !ds.length ? h("span", { class: "muted small" }, "고른 사람 없음") : null));
+      });
+      var cand = [];
+      men.forEach(function (m) { women.forEach(function (w) {
+        if (B(m.id, w.id)) return;
+        if (!r.allow_partner && m.partner === w.id) return;
+        var a = L(m.id, w.id) ? 1 : 0, b = L(w.id, m.id) ? 1 : 0;
+        cand.push({ m: m, w: w, sc: a + b === 2 ? 5 : (a + b) * 2 - (m.partner === w.id ? .5 : 0), why: a + b === 2 ? "서로 좋아요" : a ? m.name + " 님이 좋아요" : b ? w.name + " 님이 좋아요" : "무난" });
+      }); });
+      cand.sort(function (x, y) { return y.sc - x.sc; });
+      var used = {}, pairs = [];
+      cand.forEach(function (c) { if (used[c.m.id] || used[c.w.id]) return; used[c.m.id] = used[c.w.id] = 1; pairs.push(c); });
+      var left = ppl.filter(function (q) { return !used[q.id]; });
+      var apart = [];
+      men.forEach(function (m) { women.forEach(function (w) { if (B(m.id, w.id)) apart.push(m.name + " ↔ " + w.name); }); });
+      openModal(r.seq + "판 작대기 (진행자 전용)", h("div", { class: "stack" },
+        h("p", { class: "muted" }, "이 화면은 진행자에게만 보여요. 참가자에게 보여주거나 누가 누구를 골랐는지 말하지 말아주세요."),
+        h("h3", {}, "떨어뜨려 놓을 조합"), apart.length ? h("div", {}, apart.map(function (t) { return h("span", { class: "tag no" }, t); })) : h("p", { class: "muted small" }, "없어요."),
+        h("h3", {}, "추천 짝 (참고용)"), pairs.length ? h("div", {}, pairs.map(function (c) { return h("div", { class: "couple" }, h("span", {}, c.m.name + " · " + c.w.name), h("span", { class: "muted small" }, c.why)); })) : h("p", { class: "muted small" }, "아직 만들 수 있는 짝이 없어요."),
+        left.length ? h("p", { class: "muted small" }, "남는 사람: " + left.map(function (q) { return q.name; }).join(", ")) : null,
+        h("h3", {}, "사람별 작대기"), h("div", { class: "hostgrid" }, rows)), [{ label: "닫기", fn: closeModal }]);
+    }
     var av = st.avoid || [];
     setKids(avoidEl, [h("p", { class: "muted" }, "진행자에게만 보여요. 이 조합은 시스템이 편지도 짝 배정도 이어지지 않게 막고 있어요. 상대에게는 티 내지 말아주세요."),
       av.length ? av.map(function (a) { return h("div", { class: "couple" }, h("span", {}, a.from + " → " + a.to.join(", "))); }) : h("p", { class: "muted" }, "들어온 요청이 없어요.")]);
@@ -1034,6 +1113,13 @@ function viewAdmin() {
             confirmBox(r.seq + "판 마감", h("p", {}, "마감하면 더 보낼 수 없고, 서로 지목한 두 사람에게만 결과가 공개돼요. 되돌릴 수 없어요."), "마감하기", function () { call("admin_set_round", { p_round: r.id, p_action: "close" }, r.seq + "판을 마감했어요."); });
           } }, "마감하기"));
         }
+        if (ex(r).mode === "host" && r.status !== "draft") acts.unshift(h("button", { type: "button", onclick: function () { hostBoard(r); } }, "작대기 보기"));
+        if (ex(r).mode === "host") return h("div", { class: "couple" },
+          h("div", { class: "row between" }, h("strong", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + cls }, label)),
+          r.prompt ? h("p", { class: "small" }, "주제: " + r.prompt) : null,
+          h("p", { class: "small" }, "진행자만 보는 판 · 좋은 사람 최대 " + r.max_send + "명 · 피하고 싶은 사람 최대 3명"),
+          r.status === "draft" ? null : h("p", { class: "small" }, st.players.length + "명 중 " + (ex(r).picked || 0) + "명이 전달했어요."),
+          acts.length ? h("div", { class: "row" }, acts) : null);
         return h("div", { class: "couple" },
           h("div", { class: "row between" }, h("strong", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + cls }, label)),
           h("p", { class: "muted small" }, "보내기 " + r.max_send + "통 · 받기 " + r.max_recv + "통 · 애인에게 " + (r.allow_partner ? "가능" : "불가") + " · " + (r.reveal_on_close ? "마감 후 공개" : "바로 공개")),
