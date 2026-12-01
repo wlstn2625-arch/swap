@@ -25,14 +25,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .big { padding: 14px 26px; font-weight: 700; font-size: 18px; background: var(--rose); color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 2px rgba(0, 0, 0, .45); }
 .plain { background: none; border: 0; color: #f5ecfa; text-decoration: underline; padding: 10px; }
 
-#opening { position: fixed; z-index: 30; top: 0; right: 0; width: 100vw; height: 100vh; height: 100dvh; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(42, 26, 51, .96); padding: 16px; transition: width .7s cubic-bezier(.6, 0, .2, 1), height .7s cubic-bezier(.6, 0, .2, 1), top .7s cubic-bezier(.6, 0, .2, 1), right .7s cubic-bezier(.6, 0, .2, 1), padding .7s, background-color .7s; }
+#opening { position: fixed; z-index: 30; top: 0; right: 0; width: 100vw; height: 100vh; height: 100dvh; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(42, 26, 51, .96); padding: 0; overflow: visible; transition: width .7s cubic-bezier(.6, 0, .2, 1), height .7s cubic-bezier(.6, 0, .2, 1), top .7s cubic-bezier(.6, 0, .2, 1), right .7s cubic-bezier(.6, 0, .2, 1), padding .7s, background-color .7s; }
 #opening.on { display: flex; }
-#opening video { max-width: 100%; max-height: 72%; aspect-ratio: 9 / 16; border: 3px solid var(--gilt); box-shadow: 0 0 0 3px var(--ink); background: #000; min-height: 0; }
+#opening video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #2a1a33 url("opening.jpg") center / cover no-repeat; }
+#opening .over { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 90px 20px calc(26px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(42, 26, 51, .94) 45%); text-align: center; }
+#opening .over h1 { margin: 0; font-size: 28px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink); }
 #opening .cap { max-width: 520px; color: #f5ecfa; text-align: center; margin: 0; }
 #opening.mini { top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 62px; height: 104px; padding: 0; background: transparent; cursor: pointer; }
-#opening.mini video { max-height: 100%; width: 100%; height: 100%; object-fit: cover; border-width: 2px; pointer-events: none; }
+#opening.mini video { border: 2px solid var(--gilt); box-shadow: 0 0 0 2px var(--ink); pointer-events: none; }
 #opening .ctl { display: flex; gap: 8px; }
-#opening.mini .cap, #opening.mini .ctl { display: none; }
+#opening.mini .over { display: none; }
 #opening .replay { display: none; position: absolute; left: 0; right: 0; bottom: -20px; font-size: 11px; color: var(--cream); text-align: center; }
 #opening.mini .replay { display: block; }
 
@@ -103,8 +105,8 @@ body.grow .br, body.grow .grp { animation: pop .45s both; animation-delay: calc(
 <body>
 <div id="opening" class="on" role="button" aria-label="오프닝 다시 보기">
   <video id="ov" src="opening.mp4" poster="opening.jpg" playsinline muted autoplay preload="auto"></video>
-  <p class="cap">영애, 영식 여러분, 스왑 연애 무도회에 오신 것을 환영합니다. 진행자와 참가자가 알아야 할 예법을 차례로 안내해 드리겠습니다.</p>
-  <div class="ctl"><button class="plain" id="snd" type="button">소리 켜기</button><button class="plain" id="skip" type="button">건너뛰기</button></div>
+  <div class="over"><h1>스왑 연애 진행 가이드</h1><p class="cap">스왑연애 여러분, 무도회에 오신 것을 환영합니다. 진행자와 참가자가 알아야 할 예법을 차례로 안내해 드리겠습니다.</p>
+  <div class="ctl"><button class="plain" id="snd" type="button">소리 켜기</button><button class="plain" id="skip" type="button">건너뛰기</button></div></div>
   <span class="replay">다시 보기</span>
 </div>
 <main>
@@ -177,7 +179,7 @@ $("pn").addEventListener("click", function () { if (cur < ORDER.length - 1) open
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cur >= 0) closeCard(); });
 
 var op = $("opening"), ov = $("ov");
-function shrink() { if (op.classList.contains("mini")) return; ov.pause(); try { ov.currentTime = 1; } catch (e) {} document.body.classList.add("grow"); op.classList.add("mini"); }
+function shrink() { if (op.classList.contains("mini")) return; ov.pause(); document.body.classList.add("grow"); op.classList.add("mini"); }
 function playOpening() {
   op.classList.remove("mini"); ov.currentTime = 0;
   var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); });
