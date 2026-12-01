@@ -143,7 +143,7 @@ button.primary:active:not(:disabled) { box-shadow: inset 0 0 0 2px #f3c9d6, 1px 
 .names button.sel { box-shadow: inset 0 0 0 2px var(--gilt), 3px 3px 0 rgba(51, 32, 63, .28); }
 .couple { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #ead7a6; }
 .pill.live::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; background: var(--spark) center / contain no-repeat; image-rendering: pixelated; }
-#modal .panel { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--gilt), 4px 4px 0 rgba(51, 32, 63, .4); }
+#modal .panel { background: #fff8fc; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--gilt), 4px 4px 0 rgba(51, 32, 63, .4); }
 
 /* 움직이는 장식 */
 #app { position: relative; z-index: 1; }
@@ -995,7 +995,8 @@ function viewAdmin() {
   var link = h("div", { class: "linkbox" }, inviteUrl());
   setKids($("app"), [
     h("div", { class: "panel" }, h("div", { class: "row between" }, titleEl,
-      h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면")),
+      h("div", { class: "row" }, h("a", { class: "ghost", href: "guide/", target: "_blank", rel: "noopener" }, "진행 가이드"),
+      h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면"))),
       h("h3", {}, "초대 링크"), link,
       h("button", { type: "button", onclick: function () {
         var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inviteUrl()) : Promise.reject();
