@@ -92,6 +92,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .dot.on { background: var(--ok); }
 .dot.lock { background: var(--rose-deep); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#sos { position: fixed; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 15; display: none; align-items: center; gap: 6px; padding: 10px 14px; background: #c2264b; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px #33203f, 4px 4px 0 2px rgba(51, 32, 63, .5); font: inherit; font-weight: 700; cursor: pointer; animation: sosPulse 2.4s ease-in-out infinite; }
+#sos b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: #fff; color: #c2264b; }
+@keyframes sosPulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { #sos { animation: none; } }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border: 2px solid #fff; max-width: calc(100% - 32px); z-index: 30; display: none; text-align: center; }
 #modal { position: fixed; inset: 0; background: rgba(51, 32, 63, .55); z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px; }
 #modal .panel { width: 100%; max-width: 420px; max-height: 88vh; overflow: auto; }
@@ -337,6 +341,11 @@ function toast(text) {
   var t = $("toast"); t.textContent = text; t.style.display = "block";
   clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = "none"; }, 3200);
 }
+function sosBtn(fn) {
+  var b = $("sos");
+  if (!b) { b = h("button", { id: "sos", type: "button", "aria-label": "비상 버튼: 진행자에게 익명으로 알리기" }, h("b", {}, "!"), "비상"); document.body.appendChild(b); }
+  b.onclick = fn || null; b.style.display = fn ? "inline-flex" : "none";
+}
 function closeModal() { var m = $("modal"); m.style.display = "none"; m.textContent = ""; }
 function openModal(title, body, actions) {
   var m = $("modal");
@@ -447,6 +456,7 @@ function celebrate(names, notes) {
 
 /* ---------------- 방 만들기 ---------------- */
 function viewCreate() {
+  sosBtn(null);
   stopLoop();
   var pw = h("input", { type: "password", id: "newPw", maxlength: "60", autocomplete: "new-password" });
   var btn = h("button", { class: "primary big", type: "submit" }, "방 만들기");
@@ -506,6 +516,7 @@ function viewCreate() {
 
 /* ---------------- 참가자: 이름 고르기 ---------------- */
 function viewPick() {
+  sosBtn(null);
   var list = h("div", { class: "stack" }, h("p", { class: "muted" }, "명단을 불러오는 중…"));
   var head = h("h1", {}, "스왑 연애");
   entry(true);
@@ -605,13 +616,17 @@ function viewPlayer() {
     } }, m[1]);
   });
   var noteIn = h("textarea", { id: "noteBody", maxlength: "300", style: "min-height:80px", placeholder: "진행자에게 하고 싶은 말을 익명으로 적어주세요." });
-  var moodEl = h("div", { class: "panel" }, h("h2", {}, "지금 기분과 건의"),
-    h("p", { class: "muted" }, "진행자에게 익명으로 전달돼요. 기분은 인원수만 보여요."),
-    h("div", { class: "moods" }, moodBtns), noteIn,
-    h("button", { type: "button", onclick: function () {
-      rpc("send_note", { p_code: CODE, p_token: token, p_body: noteIn.value }).then(function (r) { if (!r.ok) return toast(msg(r.error)); noteIn.value = ""; toast("건의사항을 익명으로 보냈어요."); });
-    } }, "건의사항 보내기"),
-    h("button", { class: "ghost", type: "button", onclick: openHelp }, "매치되고 싶지 않은 사람이 있다면 조용히 도움 요청"));
+  function openSos() {
+    openModal("비상 버튼", h("div", { class: "stack" },
+      h("p", { class: "muted" }, "불편하거나 도움이 필요할 때 눌러요. 진행자에게 익명으로 전달되고, 기분은 인원수만 보여요."),
+      h("div", { class: "moods" }, moodBtns), noteIn,
+      h("button", { type: "button", onclick: function () {
+        rpc("send_note", { p_code: CODE, p_token: token, p_body: noteIn.value }).then(function (r) { if (!r.ok) return toast(msg(r.error)); noteIn.value = ""; closeModal(); toast("건의사항을 익명으로 보냈어요."); });
+      } }, "건의사항 보내기"),
+      h("button", { class: "ghost", type: "button", onclick: openHelp }, "매치되고 싶지 않은 사람이 있다면 조용히 도움 요청")),
+      [{ label: "닫기", fn: closeModal }]);
+  }
+  sosBtn(openSos);
   area.addEventListener("input", function () { countEl.textContent = area.value.length + " / 500"; });
 
   setKids($("app"), [
@@ -619,7 +634,7 @@ function viewPlayer() {
       h("button", { class: "ghost", type: "button", onclick: function () {
         confirmBox("나가기", h("p", {}, "이 기기에서 로그아웃할까요? 다시 들어오려면 PIN이 필요해요."), "로그아웃", function () { store.del("swap:" + CODE + ":p"); viewPick(); });
       } }, "나가기")), h("div", { class: "row" }, h("i", { class: "ic ic-heart beat", style: "width:20px;height:18px" }), meEl)),
-    roundEl, composeEl, histEl, levelsEl, moodEl]);
+    roundEl, composeEl, histEl, levelsEl]);
 
   function cand() {
     var o = S.st && S.st.open; if (!o || !S.target) return null;
@@ -849,6 +864,7 @@ function viewPlayer() {
 
 /* ---------------- 진행자 ---------------- */
 function viewAdminLogin() {
+  sosBtn(null);
   entry(true);
   stopLoop();
   var pw = h("input", { type: "password", id: "adminPw", autocomplete: "current-password" });
@@ -863,6 +879,7 @@ function viewAdminLogin() {
     h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면으로"))]);
 }
 function viewAdmin() {
+  sosBtn(null);
   entry(false);
   var token = store.get("swap:" + CODE + ":a");
   if (!token) return viewAdminLogin();
