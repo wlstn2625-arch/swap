@@ -31,64 +31,52 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #opening .cap { max-width: 520px; color: #f5ecfa; text-align: center; margin: 0; }
 #opening.mini { top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 62px; height: 104px; padding: 0; background: transparent; cursor: pointer; }
 #opening.mini video { max-height: 100%; width: 100%; height: 100%; object-fit: cover; border-width: 2px; pointer-events: none; }
-#opening.mini .cap, #opening.mini .plain { display: none; }
+#opening .ctl { display: flex; gap: 8px; }
+#opening.mini .cap, #opening.mini .ctl { display: none; }
 #opening .replay { display: none; position: absolute; left: 0; right: 0; bottom: -20px; font-size: 11px; color: var(--cream); text-align: center; }
 #opening.mini .replay { display: block; }
 
-/* 트리 (조직도) */
-main { max-width: 1040px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 8px 60px; }
-header { padding: 4px 84px 0 6px; min-height: 112px; }
-header h1 { margin: 0 0 4px; font-size: 24px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
-header p { margin: 0; color: #eadcf2; font-size: 14px; }
-.tree { --ln: 3px; --gap: 18px; display: flex; flex-direction: column; align-items: center; margin-top: 14px; }
-.node { position: relative; display: block; width: 100%; margin: 0; padding: 7px 4px; text-align: center; font-weight: 700; line-height: 1.3; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px var(--gilt), 3px 3px 0 rgba(0, 0, 0, .4); }
-.node small { display: block; font-weight: 400; font-size: 11px; }
-button.node:active { transform: translate(2px, 2px); }
-.root { width: auto; padding: 10px 20px; background: var(--dark); color: var(--cream); border-color: var(--gilt); box-shadow: inset 0 0 0 2px var(--dark), inset 0 0 0 3px var(--gilt); font-size: 17px; }
-.branches { display: flex; flex-direction: column; width: 100%; }
-.branch { position: relative; padding-top: var(--gap); display: flex; flex-direction: column; align-items: center; }
-.branch::before { content: ""; position: absolute; left: 50%; top: 0; width: var(--ln); height: var(--gap); margin-left: calc(var(--ln) / -2); background: var(--gilt); transform-origin: top; }
-.br { width: auto; min-width: 150px; padding: 8px 18px; font-size: 16px; color: #fff; background: var(--rose); border-color: #fff; box-shadow: 0 0 0 2px var(--ink); }
-.branch.p .br { background: #7a4fa3; }
-.groups { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; margin-top: var(--gap); padding-top: var(--gap); }
-.groups::before { content: ""; position: absolute; left: 50%; top: calc(var(--gap) * -1); width: var(--ln); height: var(--gap); margin-left: calc(var(--ln) / -2); background: var(--gilt); transform-origin: top; }
-.groups::after { content: ""; position: absolute; left: 12.5%; right: 12.5%; top: 0; height: var(--ln); background: var(--gilt); transform-origin: center; }
-.grp { position: relative; display: flex; flex-direction: column; align-items: stretch; }
-.grp::before { content: ""; position: absolute; left: 50%; top: calc(var(--gap) * -1); width: var(--ln); height: var(--gap); margin-left: calc(var(--ln) / -2); background: var(--gilt); transform-origin: top; }
-.g { font-size: 13px; background: var(--cream); padding: 8px 2px; }
-.g small { color: #a8355a; font-weight: 700; }
-.leaves { display: flex; flex-direction: column; }
-.leaf { margin-top: 12px; font-size: 12px; padding: 7px 2px; }
-.leaf::before { content: ""; position: absolute; left: 50%; top: -14px; width: var(--ln); height: 12px; margin-left: calc(var(--ln) / -2); background: var(--gilt); }
-.leaf small { color: var(--muted); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin: 22px 4px 0; color: #f5ecfa; font-size: 13px; }
-.legend i { display: inline-block; width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--gilt); }
-.legend i.a { background: var(--cream); }
-.note { margin: 18px 4px 0; padding: 12px 14px; background: rgba(42, 26, 51, .86); border: 2px solid var(--gilt); color: #f5ecfa; font-size: 14px; }
+/* 세로형 조직도 */
+main { max-width: 560px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 12px 60px; }
+.hero { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; background: url("../poster.jpg") center 38% / cover no-repeat; border: 3px solid var(--gilt); box-shadow: 0 0 0 3px var(--ink), 5px 5px 0 3px rgba(0, 0, 0, .45); }
+.hero div { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(transparent, rgba(42, 26, 51, .95) 60%); color: #f5ecfa; }
+.hero h1 { margin: 0 0 4px; font-size: 24px; color: var(--cream); text-shadow: 2px 2px 0 var(--ink); }
+.hero p { margin: 0; font-size: 13px; }
+.tree { --ln: 3px; position: relative; }
+.stem { height: 22px; width: var(--ln); margin: 0 auto; background: var(--gilt); transform-origin: top; }
+.br { display: block; width: max-content; min-width: 190px; margin: 0 auto; padding: 9px 20px; text-align: center; font-weight: 700; font-size: 18px; color: #fff; background: var(--rose); border: 2px solid #fff; box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 2px rgba(0, 0, 0, .4); }
+.br small { display: block; font-weight: 400; font-size: 12px; }
+.br.p { background: #7a4fa3; }
+.chain { position: relative; padding-top: 18px; }
+.chain::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: var(--ln); margin-left: calc(var(--ln) / -2); background: var(--gilt); transform-origin: top; }
+.grp { position: relative; margin-bottom: 18px; }
+.card { position: relative; display: flex; align-items: stretch; width: 100%; padding: 0; text-align: left; background: var(--paper); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px var(--gilt), 4px 4px 0 rgba(0, 0, 0, .42); overflow: hidden; }
+.card:active { transform: translate(2px, 2px); }
+.card .th { position: relative; flex: none; width: 112px; min-height: 128px; background: #d8c6e0 center top / cover no-repeat; border-right: 2px solid var(--ink); }
+.card .th::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; background: var(--rose); border: 2px solid #fff; box-shadow: 0 0 0 2px var(--ink); }
+.card .th::before { content: ""; position: absolute; z-index: 1; right: 15px; bottom: 14px; border: 7px solid transparent; border-left: 11px solid #fff; border-right: 0; }
+.card .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 10px 12px; }
+.card .kind { font-size: 11px; font-weight: 700; color: #a8355a; }
+.card b { font-size: 17px; line-height: 1.3; }
+.card .tip { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.card .sec { font-size: 12px; font-weight: 700; color: var(--rose); }
+.card.g { background: var(--cream); }
+.card.g .th { width: 128px; min-height: 150px; }
+.card.g b { font-size: 20px; }
+.steps { position: relative; margin: 0 0 0 26px; padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.steps::before { content: ""; position: absolute; left: -14px; top: 0; bottom: 64px; width: var(--ln); background: var(--gilt); }
+.steps .card::after { content: ""; position: absolute; }
+.stepw { position: relative; }
+.stepw::before { content: ""; position: absolute; left: -14px; top: 62px; width: 14px; height: var(--ln); background: var(--gilt); }
+.steps .card .th { width: 96px; min-height: 112px; }
+.steps .card b { font-size: 16px; }
+.note { margin: 6px 0 0; padding: 12px 14px; background: rgba(42, 26, 51, .9); border: 2px solid var(--gilt); color: #f5ecfa; font-size: 14px; position: relative; }
 .note a { color: var(--cream); }
-@media (min-width: 900px) {
-  .branches { flex-direction: row; gap: 14px; position: relative; padding-top: var(--gap); margin-top: var(--gap); }
-  .branches::before { content: ""; position: absolute; left: 25%; right: 25%; top: 0; height: var(--ln); background: var(--gilt); }
-  .branches::after { content: ""; position: absolute; left: 50%; top: calc(var(--gap) * -1); width: var(--ln); height: var(--gap); margin-left: calc(var(--ln) / -2); background: var(--gilt); }
-  .branch { flex: 1; min-width: 0; }
-  .leaf { font-size: 13px; } .g { font-size: 14px; }
-}
-body.grow .root { animation: pop .45s .1s both; }
-body.grow .branch::before, body.grow .groups::before, body.grow .grp::before { animation: growY .3s both; }
-body.grow .groups::after { animation: growX .4s both; }
-body.grow .br, body.grow .g, body.grow .leaf { animation: pop .4s both; }
-body.grow .branch.h::before { animation-delay: .45s; } body.grow .branch.h .br { animation-delay: .65s; }
-body.grow .branch.h .groups::before { animation-delay: .95s; } body.grow .branch.h .groups::after { animation-delay: 1.15s; }
-body.grow .branch.h .grp::before { animation-delay: 1.4s; } body.grow .branch.h .g { animation-delay: calc(1.5s + var(--i) * .1s); }
-body.grow .branch.h .leaf { animation-delay: calc(1.9s + var(--i) * .1s + var(--j) * .12s); }
-body.grow .branch.p::before { animation-delay: 2.5s; } body.grow .branch.p .br { animation-delay: 2.7s; }
-body.grow .branch.p .groups::before { animation-delay: 3s; } body.grow .branch.p .groups::after { animation-delay: 3.2s; }
-body.grow .branch.p .grp::before { animation-delay: 3.45s; } body.grow .branch.p .g { animation-delay: calc(3.55s + var(--i) * .1s); }
-body.grow .branch.p .leaf { animation-delay: calc(3.95s + var(--i) * .1s + var(--j) * .12s); }
-@media (min-width: 900px) { body.grow .branch.p::before { animation-delay: .45s; } body.grow .branch.p .br { animation-delay: .65s; } body.grow .branch.p .groups::before { animation-delay: .95s; } body.grow .branch.p .groups::after { animation-delay: 1.15s; } body.grow .branch.p .grp::before { animation-delay: 1.4s; } body.grow .branch.p .g { animation-delay: calc(1.5s + var(--i) * .1s); } body.grow .branch.p .leaf { animation-delay: calc(1.9s + var(--i) * .1s + var(--j) * .12s); } }
-@keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.9); } to { opacity: 1; transform: none; } }
+body.grow .hero { animation: pop .5s .05s both; }
+body.grow .stem, body.grow .chain::before { animation: growY .5s .4s both; }
+body.grow .br, body.grow .grp { animation: pop .45s both; animation-delay: calc(.5s + var(--i, 0) * .16s); }
+@keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.95); } to { opacity: 1; transform: none; } }
 @keyframes growY { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-@keyframes growX { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 
 /* 팝업 */
 #pop { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 10px; background: rgba(30, 18, 38, .82); }
@@ -113,31 +101,15 @@ body.grow .branch.p .leaf { animation-delay: calc(3.95s + var(--i) * .1s + var(-
 </style>
 </head>
 <body>
-<div id="start">
-  <h1>스왑 연애 진행 가이드</h1>
-  <p>처음 진행하는 분도 이 가이드만 보면 돼요.</p>
-  <button class="big" id="go" type="button">가이드 시작</button>
-  <button class="plain" id="skip0" type="button">오프닝 없이 바로 보기</button>
-</div>
-<div id="opening" role="button" aria-label="오프닝 다시 보기">
-  <video id="ov" src="opening.mp4" poster="opening.jpg" playsinline preload="auto"></video>
+<div id="opening" class="on" role="button" aria-label="오프닝 다시 보기">
+  <video id="ov" src="opening.mp4" poster="opening.jpg" playsinline muted autoplay preload="auto"></video>
   <p class="cap">영애, 영식 여러분, 스왑 연애 무도회에 오신 것을 환영합니다. 진행자와 참가자가 알아야 할 예법을 차례로 안내해 드리겠습니다.</p>
-  <button class="plain" id="skip" type="button">건너뛰기</button>
+  <div class="ctl"><button class="plain" id="snd" type="button">소리 켜기</button><button class="plain" id="skip" type="button">건너뛰기</button></div>
   <span class="replay">다시 보기</span>
 </div>
 <main>
-  <header>
-    <h1>스왑 연애 진행 가이드</h1>
-    <p>노란 칸은 기능별 설명 영상(1~2분), 흰 칸은 그 안의 한 단계(짧은 영상)예요. 누르면 재생돼요.</p>
-  </header>
-  <div class="tree">
-    <div class="node root">스왑 연애</div>
-    <div class="branches">
-      <div class="branch h"><div class="node br">진행자</div><div class="groups" id="gH"></div></div>
-      <div class="branch p"><div class="node br">참가자</div><div class="groups" id="gP"></div></div>
-    </div>
-  </div>
-  <p class="legend"><span><i class="a"></i>기능 설명 영상</span><span><i></i>단계별 짧은 영상</span></p>
+  <div class="hero"><div><h1>스왑 연애 진행 가이드</h1><p>아래로 내려가며 카드를 누르면 영상과 설명이 나와요. 노란 카드는 기능 설명(1~2분), 흰 카드는 한 단계씩이에요.</p></div></div>
+  <div class="tree" id="tree"></div>
   <p class="note">진행 순서: 진행자가 '방 열기'로 링크를 보내면 참가자가 '입장'을 마치고, 진행자가 '판 만들기 → 옵션 설정 → 진행·마무리' 순서로 한 판을 굴려요. 다음 판은 옵션만 바꿔 다시 만들면 돼요.<br><a href="../">게임 화면으로 가기</a></p>
 </main>
 <div id="pop" role="dialog" aria-modal="true" aria-labelledby="pt">
@@ -154,22 +126,27 @@ function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.cl
 var byId = {}, ORDER = [], cur = -1, lastFocus = null;
 DATA.cards.forEach(function (c) { byId[c.id] = c; });
 function dur(s) { return s >= 60 ? Math.floor(s / 60) + "분 " + (s % 60 ? (s % 60) + "초" : "") : s + "초"; }
-DATA.groups.forEach(function (g, gi) {
-  byId[g.id] = g; g.isGroup = true; ORDER.push(g.id);
-  var wrap = el("div", "grp"), b = el("button", "node g", g.title); b.type = "button"; b.id = "n-" + g.id;
-  b.style.setProperty("--i", gi % 4); b.appendChild(el("small", "", "▶ " + dur(g.secs)));
-  b.setAttribute("aria-label", g.branch + " 기능 영상: " + g.title + ", " + dur(g.secs));
-  b.addEventListener("click", function () { openNode(g.id, b); });
-  var lv = el("div", "leaves");
-  g.cards.forEach(function (id, j) {
-    var c = byId[id]; ORDER.push(id);
-    var l = el("button", "node leaf", c.short); l.type = "button"; l.id = "n-" + id; l.style.setProperty("--i", gi % 4); l.style.setProperty("--j", j);
-    l.appendChild(el("small", "", c.secs + "초"));
-    l.setAttribute("aria-label", c.branch + " 단계: " + c.title + ", 영상 " + c.secs + "초");
-    l.addEventListener("click", function () { openNode(id, l); });
-    lv.appendChild(l);
+function mk(c, id, cls, kind, secs) {
+  var b = el("button", "card " + cls); b.type = "button"; b.id = "n-" + id;
+  var th = el("span", "th"); th.style.backgroundImage = "url(" + (c.isGroup ? c.cards[0] : id) + ".jpg)"; b.appendChild(th);
+  var tx = el("span", "tx"); tx.appendChild(el("span", "kind", kind)); tx.appendChild(el("b", "", c.title)); tx.appendChild(el("span", "tip", c.tip)); tx.appendChild(el("span", "sec", "▶ " + secs)); b.appendChild(tx);
+  b.setAttribute("aria-label", kind + ": " + c.title + ", " + secs);
+  b.addEventListener("click", function () { openNode(id, b); });
+  return b;
+}
+var tree = $("tree");
+["진행자", "참가자"].forEach(function (br) {
+  tree.appendChild(el("div", "stem"));
+  var h = el("div", "br" + (br === "참가자" ? " p" : ""), br); h.appendChild(el("small", "", br === "진행자" ? "방 만들고 판 굴리기" : "링크로 들어와 즐기기")); tree.appendChild(h);
+  var chain = el("div", "chain"); tree.appendChild(chain);
+  DATA.groups.filter(function (g) { return g.branch === br; }).forEach(function (g, gi) {
+    byId[g.id] = g; g.isGroup = true; ORDER.push(g.id);
+    var wrap = el("div", "grp"); wrap.style.setProperty("--i", gi + 1);
+    wrap.appendChild(mk(g, g.id, "g", br + " 기능 " + (gi + 1), dur(g.secs)));
+    var st = el("div", "steps");
+    g.cards.forEach(function (id) { var c = byId[id]; ORDER.push(id); var w = el("div", "stepw"); w.appendChild(mk(c, id, "", "단계 " + c.n, c.secs + "초")); st.appendChild(w); });
+    wrap.appendChild(st); chain.appendChild(wrap);
   });
-  wrap.appendChild(b); wrap.appendChild(lv); $(g.branch === "진행자" ? "gH" : "gP").appendChild(wrap);
 });
 function points(c, into) { var ol = el("ol"); c.points.forEach(function (t) { ol.appendChild(el("li", "", t)); }); into.appendChild(ol); }
 function openNode(id, from) {
@@ -200,23 +177,20 @@ $("pn").addEventListener("click", function () { if (cur < ORDER.length - 1) open
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cur >= 0) closeCard(); });
 
 var op = $("opening"), ov = $("ov");
-function showTree() {
-  $("start").style.display = "none";
-  if (!document.body.classList.contains("grow")) document.body.classList.add("grow");
-}
-function shrink() { if (op.classList.contains("mini")) return; ov.pause(); showTree(); op.classList.add("mini"); }
+function shrink() { if (op.classList.contains("mini")) return; ov.pause(); try { ov.currentTime = 1; } catch (e) {} document.body.classList.add("grow"); op.classList.add("mini"); }
 function playOpening() {
-  op.classList.remove("mini"); op.classList.add("on"); $("start").style.display = "none";
-  ov.currentTime = 0; var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); });
+  op.classList.remove("mini"); ov.currentTime = 0;
+  var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); });
 }
-$("go").addEventListener("click", playOpening);
-$("skip0").addEventListener("click", function () { op.classList.add("on"); shrink(); });
 $("skip").addEventListener("click", function (e) { e.stopPropagation(); shrink(); });
+$("snd").addEventListener("click", function (e) { e.stopPropagation(); ov.muted = !ov.muted; $("snd").textContent = ov.muted ? "소리 켜기" : "소리 끄기"; });
 ov.addEventListener("ended", shrink);
+ov.addEventListener("timeupdate", function () { if (ov.duration && ov.currentTime >= ov.duration - 0.2 && !ov.paused) shrink(); });
 op.addEventListener("click", function () { if (op.classList.contains("mini")) playOpening(); });
 (function () {
   var id = location.hash.slice(1);
-  if (byId[id]) { op.classList.add("on"); shrink(); openNode(id, $("n-" + id)); }
+  if (byId[id]) { shrink(); openNode(id, $("n-" + id)); }
+  else { var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); }); }
 })();
 </script>
 </body>
