@@ -63,7 +63,7 @@ textarea { min-height: 150px; resize: vertical; line-height: 1.7; }
 button { font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--line); padding: 10px 14px; cursor: pointer; border-radius: 0; box-shadow: 3px 3px 0 rgba(51, 32, 63, .28); }
 button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(51, 32, 63, .28); }
 button.primary { background: var(--rose); color: #fff; }
-button.ghost { box-shadow: none; border-color: transparent; background: transparent; color: var(--muted); font-weight: 400; padding: 6px 8px; text-decoration: underline; }
+button.ghost, a.ghost { box-shadow: none; border-color: transparent; background: transparent; color: var(--muted); font-weight: 400; padding: 6px 8px; text-decoration: underline; }
 button.mini { padding: 4px 8px; font-size: 13px; font-weight: 400; box-shadow: 2px 2px 0 rgba(51, 32, 63, .2); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -251,6 +251,7 @@ var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6
 var POLL_MS = 4000;
 
 var ERR = {
+  not_picker: "이번 판은 지목하는 쪽이 정해져 있어요.",
   no_room: "방을 찾을 수 없어요. 초대 링크를 다시 확인해주세요.",
   auth: "다시 로그인해주세요.",
   wrong_pw: "진행자 비밀번호가 달라요.",
@@ -653,6 +654,7 @@ function viewPlayer() {
     if (c.full) return "마감";
     return "";
   }
+  function pk(r) { return (((S.st || {}).ext || {})[r.id] || {}).picker || "all"; }
   function paint() {
     var st = S.st; if (!st) return;
     titleEl.textContent = st.room.title; document.title = st.room.title;
@@ -664,6 +666,13 @@ function viewPlayer() {
       if (!o) {
         S.target = null;
         setKids(roundEl, [h("h2", {}, "대기 중"), h("div", { class: "waitbox" }, h("i", { class: "ic ic-env" }), h("div", {}, h("p", {}, "진행자가 판을 시작하길 기다리는 중이에요."), h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")))), h("p", { class: "muted" }, "판이 시작되면 이 화면이 자동으로 바뀌어요.")]);
+      } else if (pk(o) !== "all" && st.my_gender !== pk(o)) {
+        S.target = null;
+        setKids(roundEl, [
+          h("div", { class: "row between" }, h("h2", {}, o.seq + "판 · " + o.title), h("span", { class: "pill live" }, "진행 중")),
+          o.prompt ? h("div", { class: "prompt" }, "이번 판 주제: " + o.prompt) : null,
+          h("div", { class: "waitbox" }, h("i", { class: "ic ic-env" }), h("div", {}, h("p", {}, "이번 판은 " + (pk(o) === "F" ? "여자" : "남자") + "만 지목해요."), h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")))),
+          h("p", { class: "muted" }, o.mode === "host" ? "결과는 진행자만 확인해요." : "마감되면 나를 고른 사람이 있는지 이 화면에서 알려줘요.")]);
       } else if (o.mode === "host") {
         renderHost(o);
       } else if (o.mode === "rank") {
@@ -828,7 +837,7 @@ function viewPlayer() {
     return out;
   }
   function letterNode(r, l) {
-    var tag = l.mutual ? l.from + " 님이 보낸 편지 (서로 지목)" : l.from ? l.from + " 님이 보낸 편지" + (l.guess_ok ? " (추리 정답)" : "") : "익명의 편지";
+    var tag = l.mutual ? l.from + " 님이 보낸 편지 (" + (pk(r) === "all" ? "서로 지목" : "나를 선택") + ")" : l.from ? l.from + " 님이 보낸 편지" + (l.guess_ok ? " (추리 정답)" : "") : "익명의 편지";
     var extra = null;
     if (l.guess_name) extra = h("p", { class: "guessline " + (l.guess_ok ? "good" : "bad") },
       "내 추리: " + l.guess_name + " 님 → " + (l.guess_ok ? "정답! 상점 +1" + paren(r.reward_text) : "오답. 벌칙 +1" + paren(r.penalty_text)));
@@ -964,6 +973,7 @@ function viewAdmin() {
   rPeek.addEventListener("change", function () { peekBox.style.display = rPeek.checked ? "flex" : "none"; });
   var rMode = h("select", { id: "rMode" }, h("option", { value: "free" }, "자유 지목 (편지 보내기)"), h("option", { value: "rank" }, "순위 지목 자동 배정 (1~3지망 → 전원 짝짓기)"), h("option", { value: "host" }, "진행자만 보는 판 (좋은 사람·싫은 사람 → 진행자만 확인)"));
   var rCouple = h("input", { type: "checkbox", id: "rCouple" });
+  var rPicker = h("select", { id: "rPicker" }, h("option", { value: "all" }, "모두 지목"), h("option", { value: "F" }, "여자만 지목 (남자는 기다리기, 여자의 선택이 그대로 결과)"), h("option", { value: "M" }, "남자만 지목 (여자는 기다리기, 남자의 선택이 그대로 결과)"));
   var avoidEl = h("div", { class: "stack" });
   var rNamed = h("input", { type: "checkbox", id: "rNamed" });
   var rHide = h("input", { type: "checkbox", id: "rHide", checked: true });
@@ -976,12 +986,13 @@ function viewAdmin() {
       p_prompt: rPrompt.value, p_guess_enabled: rGuess.checked, p_reward_text: rReward.value, p_penalty_text: rPenalty.value,
       p_peek_enabled: rPeek.checked, p_peek_cost: rPeekCost.value,
       p_named: rNamed.checked, p_hide_full: rHide.checked, p_checkin_only: rCheckin.checked,
-      p_mode: rMode.value, p_unit: rCouple.checked ? "couple" : "person" }).then(function (r) { if (r.ok) { rTitle.value = ""; rPrompt.value = ""; } });
+      p_mode: rMode.value, p_unit: rCouple.checked ? "couple" : "person", p_picker: rPicker.value }).then(function (r) { if (r.ok) { rTitle.value = ""; rPrompt.value = ""; } });
   } },
     h("label", {}, "판 제목", rTitle),
     h("div", { class: "grid2" }, h("label", {}, "1명이 보낼 수 있는 편지", rSend), h("label", {}, "1명이 받을 수 있는 편지", rRecv)),
     h("label", { class: "check" }, rPartner, "내 애인에게 보내기 허용"),
     h("label", {}, "지목 방식", rMode),
+    h("label", {}, "지목하는 쪽", rPicker),
     h("label", { class: "check" }, rCouple, "커플 합의 매칭 (두 커플 네 사람이 모두 지목해야 매칭, 자유 지목에서만)"),
     h("label", { class: "check" }, rNamed, "기명 판 (받는 사람에게 보낸 사람 이름 표시)"),
     h("label", { class: "check" }, rSeal, "받은 편지는 마감 후 한꺼번에 공개"),
@@ -1111,14 +1122,14 @@ function viewAdmin() {
           } }, "삭제"));
         } else if (r.status === "open") {
           acts.push(h("button", { class: "primary", type: "button", onclick: function () {
-            confirmBox(r.seq + "판 마감", h("p", {}, "마감하면 더 보낼 수 없고, 서로 지목한 두 사람에게만 결과가 공개돼요. 되돌릴 수 없어요."), "마감하기", function () { call("admin_set_round", { p_round: r.id, p_action: "close" }, r.seq + "판을 마감했어요."); });
+            confirmBox(r.seq + "판 마감", h("p", {}, ex(r).mode === "host" ? "마감하면 더 고를 수 없어요. 결과는 진행자만 볼 수 있고 참가자에게는 공개되지 않아요. 되돌릴 수 없어요." : ex(r).mode === "rank" ? "마감하면 시스템이 짝을 정해 각자에게만 알려줘요. 되돌릴 수 없어요." : ex(r).picker && ex(r).picker !== "all" ? "마감하면 더 보낼 수 없고, 지목한 사람과 지목받은 사람에게 결과가 공개돼요. 되돌릴 수 없어요." : "마감하면 더 보낼 수 없고, 서로 지목한 두 사람에게만 결과가 공개돼요. 되돌릴 수 없어요."), "마감하기", function () { call("admin_set_round", { p_round: r.id, p_action: "close" }, r.seq + "판을 마감했어요."); });
           } }, "마감하기"));
         }
         if (ex(r).mode === "host" && r.status !== "draft") acts.unshift(h("button", { type: "button", onclick: function () { hostBoard(r); } }, "작대기 보기"));
         if (ex(r).mode === "host") return h("div", { class: "couple" },
           h("div", { class: "row between" }, h("strong", {}, r.seq + "판 · " + r.title), h("span", { class: "pill " + cls }, label)),
           r.prompt ? h("p", { class: "small" }, "주제: " + r.prompt) : null,
-          h("p", { class: "small" }, "진행자만 보는 판 · 좋은 사람 최대 " + r.max_send + "명 · 피하고 싶은 사람 최대 3명"),
+          h("p", { class: "small" }, (ex(r).picker === "F" ? "여자만 지목 · " : ex(r).picker === "M" ? "남자만 지목 · " : "") + "진행자만 보는 판 · 좋은 사람 최대 " + r.max_send + "명 · 피하고 싶은 사람 최대 3명"),
           r.status === "draft" ? null : h("p", { class: "small" }, st.players.length + "명 중 " + (ex(r).picked || 0) + "명이 전달했어요."),
           acts.length ? h("div", { class: "row" }, acts) : null);
         return h("div", { class: "couple" },
@@ -1127,7 +1138,7 @@ function viewAdmin() {
           r.prompt ? h("p", { class: "small" }, "주제: " + r.prompt) : null,
           r.guess_enabled ? h("p", { class: "small" }, "추리 게임: 상점 " + (r.reward_text || "미정") + " / 벌칙 " + (r.penalty_text || "미정")) : null,
           r.peek_enabled ? h("p", { class: "small" }, "엿보기: 대가 " + (r.peek_cost || "미정")) : null,
-          h("p", { class: "small" }, (ex(r).mode === "rank" ? "순위 지목 자동 배정" : "자유 지목") + (ex(r).unit === "couple" ? " · 커플 합의" : "") + " · " + (r.named ? "기명" : "익명") + (r.hide_full ? " · 마감 표시 숨김" : "") + (r.checkin_only ? " · 입장한 사람만" : "")),
+          h("p", { class: "small" }, (ex(r).picker === "F" ? "여자만 지목 · " : ex(r).picker === "M" ? "남자만 지목 · " : "") + (ex(r).mode === "rank" ? "순위 지목 자동 배정" : "자유 지목") + (ex(r).unit === "couple" ? " · 커플 합의" : "") + " · " + (r.named ? "기명" : "익명") + (r.hide_full ? " · 마감 표시 숨김" : "") + (r.checkin_only ? " · 입장한 사람만" : "")),
           r.status === "draft" ? null : h("p", { class: "small" }, ex(r).mode === "rank" ? st.players.length + "명 중 " + (ex(r).ranked || 0) + "명이 순위를 냈어요." : st.players.length + "명 중 " + r.senders + "명이 편지를 보냈어요."),
           acts.length ? h("div", { class: "row" }, acts) : null);
       }) : h("div", { class: "notice" }, "아직 만든 판이 없어요. 아래에서 첫 판을 만들어주세요."));
