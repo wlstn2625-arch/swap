@@ -585,9 +585,20 @@ function viewPlayer() {
   var levelList = h("div", { class: "stack" });
   var levelsEl = h("div", { class: "panel", style: "display:none" }, h("h2", {}, "커플별 단계"),
     h("p", { class: "muted" }, "상대 커플마다 내가 어디까지 열려 있는지 자유롭게 적어요. 적은 내용은 그 커플 두 사람에게 처음부터 보여요."), levelList);
-  var avoidList = h("div", { class: "stack" });
-  var avoidEl = h("div", { class: "panel", style: "display:none" }, h("h2", {}, "기피 명단"),
-    h("p", { class: "muted" }, "정말 같이 하기 싫은 사람을 최대 3명까지 표시해요. 진행자만 볼 수 있고, 자동 짝 배정에서 이 사람과는 짝이 되지 않아요."), avoidList);
+  function openHelp() {
+    var ppl = (S.st && S.st.people) || [], mine = (S.st && S.st.my_avoid) || [];
+    var boxes = ppl.map(function (q) { return { id: q.id, el: h("input", { type: "checkbox", id: "av" + q.id, checked: mine.indexOf(q.id) >= 0 }), name: q.name }; });
+    openModal("조용히 도움 요청", h("div", { class: "stack" },
+      h("p", { class: "muted" }, "꼭 적어야 하는 건 아니에요. 어떤 방식으로도 매치되고 싶지 않은 사람이 있을 때만 표시해 주세요. 진행자만 볼 수 있고, 시스템이 그 사람과는 편지도 짝 배정도 이어지지 않게 막아요. 상대에게는 알려지지 않아요."),
+      h("div", { class: "grid2" }, boxes.map(function (b) { return h("label", { class: "check" }, b.el, b.name); })),
+      h("p", { class: "muted small" }, "최대 3명까지. 모두 체크를 풀고 저장하면 요청이 취소돼요.")),
+      [{ label: "닫기", fn: closeModal }, { label: "저장", primary: true, fn: function () {
+        var ids = boxes.filter(function (b) { return b.el.checked; }).map(function (b) { return b.id; });
+        rpc("set_vetoes", { p_code: CODE, p_token: token, p_targets: ids }).then(function (r) {
+          if (!r.ok) return toast(msg(r.error)); closeModal(); toast("진행자에게 조용히 전달했어요."); refresh();
+        });
+      } }]);
+  }
   var moodBtns = [["good", "좋아요"], ["ok", "보통"], ["bad", "불편해요"]].map(function (m) {
     return h("button", { type: "button", "data-mood": m[0], onclick: function () {
       rpc("send_mood", { p_code: CODE, p_token: token, p_mood: m[0] }).then(function (r) { if (!r.ok) return toast(msg(r.error)); toast("전달했어요. 누가 눌렀는지는 보이지 않아요."); refresh(); });
@@ -599,7 +610,8 @@ function viewPlayer() {
     h("div", { class: "moods" }, moodBtns), noteIn,
     h("button", { type: "button", onclick: function () {
       rpc("send_note", { p_code: CODE, p_token: token, p_body: noteIn.value }).then(function (r) { if (!r.ok) return toast(msg(r.error)); noteIn.value = ""; toast("건의사항을 익명으로 보냈어요."); });
-    } }, "건의사항 보내기"));
+    } }, "건의사항 보내기"),
+    h("button", { class: "ghost", type: "button", onclick: openHelp }, "매치되고 싶지 않은 사람이 있다면 조용히 도움 요청"));
   area.addEventListener("input", function () { countEl.textContent = area.value.length + " / 500"; });
 
   setKids($("app"), [
@@ -607,7 +619,7 @@ function viewPlayer() {
       h("button", { class: "ghost", type: "button", onclick: function () {
         confirmBox("나가기", h("p", {}, "이 기기에서 로그아웃할까요? 다시 들어오려면 PIN이 필요해요."), "로그아웃", function () { store.del("swap:" + CODE + ":p"); viewPick(); });
       } }, "나가기")), h("div", { class: "row" }, h("i", { class: "ic ic-heart beat", style: "width:20px;height:18px" }), meEl)),
-    roundEl, composeEl, histEl, levelsEl, avoidEl, moodEl]);
+    roundEl, composeEl, histEl, levelsEl, moodEl]);
 
   function cand() {
     var o = S.st && S.st.open; if (!o || !S.target) return null;
@@ -715,20 +727,6 @@ function viewPlayer() {
           c.members.filter(function (m) { return m.level; }).map(function (m) { return h("span", { class: "theirs" }, m.name + " 님이 나에게: " + m.level); }),
           h("label", {}, "내가 이 커플에게 보일 단계", h("div", { class: "row" }, inp, h("button", { class: "mini", type: "button", onclick: save }, "저장"))));
       }));
-    }
-    var ppl = st.people || [], keyAv = JSON.stringify([ppl, st.my_avoid]);
-    avoidEl.style.display = ppl.length ? "flex" : "none";
-    if (keyAv !== S.keyAv && !avoidList.contains(document.activeElement)) {
-      S.keyAv = keyAv;
-      var mine = st.my_avoid || [];
-      var boxes = ppl.map(function (q) { return { id: q.id, el: h("input", { type: "checkbox", id: "av" + q.id, checked: mine.indexOf(q.id) >= 0 }), name: q.name }; });
-      setKids(avoidList, [h("div", { class: "grid2" }, boxes.map(function (b) { return h("label", { class: "check" }, b.el, b.name); })),
-        h("button", { type: "button", onclick: function () {
-          var ids = boxes.filter(function (b) { return b.el.checked; }).map(function (b) { return b.id; });
-          rpc("set_vetoes", { p_code: CODE, p_token: token, p_targets: ids }).then(function (r) {
-            if (!r.ok) return toast(msg(r.error)); toast("기피 명단을 저장했어요. 진행자만 볼 수 있어요."); document.activeElement && document.activeElement.blur(); S.keyAv = ""; refresh();
-          });
-        } }, "기피 명단 저장")]);
     }
     moodBtns.forEach(function (b) { b.className = b.getAttribute("data-mood") === st.me.mood ? "on" : ""; });
     st.rounds.forEach(function (r) {
@@ -955,7 +953,7 @@ function viewAdmin() {
       } }, "이 방 삭제")),
     h("div", { class: "panel" }, h("h2", {}, "참가자 명단"), playersEl, addForm),
     h("div", { class: "panel" }, h("h2", {}, "판"), roundsEl, h("h3", {}, "새 판 만들기"), roundForm),
-    h("div", { class: "panel" }, h("h2", {}, "기피 명단"), avoidEl),
+    h("div", { class: "panel" }, h("h2", {}, "조용한 도움 요청"), avoidEl),
     h("div", { class: "panel" }, h("h2", {}, "익명 기분과 건의"), moodEl)
   ]);
 
@@ -1000,8 +998,8 @@ function viewAdmin() {
     }
     function ex(r) { return (st.ext || {})[r.id] || {}; }
     var av = st.avoid || [];
-    setKids(avoidEl, [h("p", { class: "muted" }, "진행자에게만 보여요. 자동 짝 배정에서 이 조합은 짝이 되지 않아요."),
-      av.length ? av.map(function (a) { return h("div", { class: "couple" }, h("span", {}, a.from + " → " + a.to.join(", "))); }) : h("p", { class: "muted" }, "아직 표시한 사람이 없어요.")]);
+    setKids(avoidEl, [h("p", { class: "muted" }, "진행자에게만 보여요. 이 조합은 시스템이 편지도 짝 배정도 이어지지 않게 막고 있어요. 상대에게는 티 내지 말아주세요."),
+      av.length ? av.map(function (a) { return h("div", { class: "couple" }, h("span", {}, a.from + " → " + a.to.join(", "))); }) : h("p", { class: "muted" }, "들어온 요청이 없어요.")]);
     var kr = JSON.stringify([st.rounds, st.ext]);
     if (kr !== keyR) {
       keyR = kr;
