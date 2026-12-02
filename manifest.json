@@ -1,8 +1,6 @@
 {
  "name": "스왑 연애",
  "short_name": "스왑 연애",
- "start_url": "./",
- "scope": "./",
  "display": "standalone",
  "background_color": "#2a1a33",
  "theme_color": "#2a1a33",

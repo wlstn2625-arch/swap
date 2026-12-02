@@ -158,6 +158,20 @@ button.pressed { animation: press .38s ease-out; }
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .presets button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 10px; text-align: left; background: #fff1c9; }
 .presets button b { font-size: 15px; } .presets button small { font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+#inst { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; overflow: auto; padding: calc(22px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); color: #fff; text-align: center; background: #2a1a33 url("bg.jpg") center / cover no-repeat; }
+#inst::before { content: ""; position: fixed; inset: 0; background: rgba(34, 20, 43, .9); }
+#inst > * { position: relative; width: 100%; max-width: 420px; }
+#inst img { width: 104px; height: 104px; margin: 6px auto 12px; border-radius: 23px; border: 3px solid var(--gilt); box-shadow: 0 0 0 3px var(--ink), 0 0 26px rgba(255, 233, 168, .5); animation: rise .5s ease-out both; }
+#inst h1 { margin: 0 0 6px; font-size: 25px; color: #ffe9a8; text-shadow: 2px 2px 0 var(--ink); }
+#inst .lead { margin: 0 0 16px; font-size: 15px; color: #eadcf2; }
+#inst ol { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+#inst li { display: flex; gap: 12px; align-items: center; padding: 12px; color: var(--ink); background: var(--paper, #fff8fc); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px var(--gilt), 4px 4px 0 rgba(0, 0, 0, .4); font-size: 16px; line-height: 1.45; }
+#inst li .no { flex: none; width: 34px; height: 34px; line-height: 30px; text-align: center; font-weight: 700; font-size: 18px; background: #ffe9a8; border: 2px solid var(--ink); }
+#inst li svg { flex: none; width: 34px; height: 34px; }
+#inst li b { color: #a8355a; }
+#inst .go { width: 100%; padding: 15px; font-size: 19px; }
+#inst .skip { margin-top: 10px; background: none; border: 0; color: #eadcf2; text-decoration: underline; padding: 12px; box-shadow: none; }
+#inst .tiny { margin: 12px 0 0; font-size: 13px; color: #cdb8d6; }
 /* TV */
 body.tv { overflow: hidden; }
 body.tv #help, body.tv #sos { display: none !important; }
@@ -507,6 +521,51 @@ function gameCheck(st) {
     }
   }, true);
 })();
+var instEvt = null;
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instEvt = e; var b = document.getElementById("instNow"); if (b) b.style.display = ""; });
+function isStandalone() { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+var ICO = {
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M8 7l4-4 4 4" fill="none" stroke="#2f6fe4" stroke-width="2"/><path d="M6 10H5v10h14V10h-1" fill="none" stroke="#2f6fe4" stroke-width="2"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#33203f" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="#33203f" stroke-width="2"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="#33203f"/><circle cx="12" cy="12" r="2.2" fill="#33203f"/><circle cx="12" cy="19" r="2.2" fill="#33203f"/></svg>',
+  out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5" fill="none" stroke="#33203f" stroke-width="2"/><path d="M13 4h7v7M20 4l-9 9" fill="none" stroke="#33203f" stroke-width="2"/></svg>'
+};
+function installGuide(force) {
+  if (!force && (isStandalone() || store.get("swap:inst") || params.get("tv") === "1")) return;
+  var ua = navigator.userAgent || "", kakao = /KAKAOTALK/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua), samsung = /SamsungBrowser/i.test(ua);
+  if (!force && !kakao && !ios && !android) return;
+  var old = $("inst"); if (old) old.remove();
+  function li(no, html, ico) { var e = document.createElement("li"); e.innerHTML = '<span class="no">' + no + "</span><span>" + html + "</span>" + (ico || ""); return e; }
+  function close() { store.set("swap:inst", "1"); wrap.remove(); }
+  var list = document.createElement("ol"), lead, extra = [];
+  if (kakao) {
+    lead = "카카오톡 안에서는 설치가 안 돼요. 먼저 브라우저로 열어주세요.";
+    extra.push(h("button", { class: "primary big go", type: "button", onclick: function () { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); } }, ios ? "Safari로 열기" : "브라우저로 열기"));
+    list.appendChild(li(1, "위 버튼을 눌러 <b>" + (ios ? "Safari" : "크롬이나 삼성 인터넷") + "</b>로 열어요.", ICO.out));
+    list.appendChild(li(2, "버튼이 안 먹으면 " + (ios ? "오른쪽 아래 <b>공유 버튼</b> → <b>Safari로 열기</b>" : "오른쪽 위 <b>점 세 개</b> → <b>다른 브라우저로 열기</b>") + "를 눌러요.", ios ? ICO.share : ICO.dots));
+    list.appendChild(li(3, "열린 화면에서 설치 방법을 이어서 알려드려요."));
+  } else if (ios) {
+    lead = "홈 화면에 추가하면 앱처럼 한 번에 열 수 있어요.";
+    list.appendChild(li(1, "화면 아래(또는 위)의 <b>공유 버튼</b>을 눌러요.", ICO.share));
+    list.appendChild(li(2, "목록을 내려 <b>홈 화면에 추가</b>를 눌러요.", ICO.plus));
+    list.appendChild(li(3, "오른쪽 위 <b>추가</b>를 누르면 끝이에요."));
+    list.appendChild(li(4, "홈 화면의 <b>스왑 연애</b> 아이콘으로 들어와 이름과 PIN을 넣어요."));
+  } else {
+    lead = "홈 화면에 추가하면 앱처럼 한 번에 열 수 있어요.";
+    var now = h("button", { id: "instNow", class: "primary big go", type: "button", onclick: function () { if (!instEvt) return; instEvt.prompt(); instEvt.userChoice.then(function () { instEvt = null; close(); }); } }, "지금 설치하기");
+    if (!instEvt) now.style.display = "none"; extra.push(now);
+    list.appendChild(li(1, samsung ? "오른쪽 아래 <b>메뉴(줄 세 개)</b>를 눌러요." : "오른쪽 위 <b>점 세 개</b>를 눌러요.", ICO.dots));
+    list.appendChild(li(2, samsung ? "<b>현재 페이지 추가</b> → <b>홈 화면</b>을 눌러요." : "<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 눌러요.", ICO.plus));
+    list.appendChild(li(3, "<b>추가</b>(설치)를 누르면 끝이에요."));
+    list.appendChild(li(4, "홈 화면의 <b>스왑 연애</b> 아이콘으로 들어와 이름과 PIN을 넣어요."));
+  }
+  var wrap = h("div", { id: "inst", role: "dialog", "aria-label": "앱 설치 안내" },
+    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "스왑 연애 설치하기"), h("p", { class: "lead" }, lead),
+    kakao ? extra : null, list, kakao ? null : extra,
+    h("button", { class: "skip", type: "button", onclick: close }, "설치 없이 계속하기"),
+    h("p", { class: "tiny" }, "나중에 설치하려면 화면 구석의 '가이드' 버튼 → '앱 설치 방법'을 누르면 돼요."));
+  document.body.appendChild(wrap);
+}
 function viewTv() {
   document.body.classList.remove("entry"); document.body.classList.add("tv");
   var kick = h("div", { class: "tvkick" }, "스왑 연애"), ttl = h("h1", {}, "무도회 준비 중"), topic = h("div", { class: "tvtopic" }), sub = h("div", { class: "tvsub" });
@@ -542,7 +601,8 @@ function helpBtn() {
       h("p", { class: "muted" }, "궁금한 부분만 골라 볼 수 있어요. 새 창에서 열리니 보던 화면은 그대로 남아요."),
       host ? link("guide/#f1", "진행자 영상 가이드", "방 열기부터 정산까지, 기능별 1분 안팎") : link("guide/#f5", "참가자 영상 가이드", "입장부터 비상 버튼까지, 기능별 1분 안팎"),
       link("guide/", "전체 가이드 처음부터", "오프닝과 진행자·참가자 전체 흐름"),
-      link("guide/guide.pdf", "PDF로 보기", "글과 그림으로 정리한 문서")),
+      link("guide/guide.pdf", "PDF로 보기", "글과 그림으로 정리한 문서"),
+      h("a", { href: "#", onclick: function (e) { e.preventDefault(); closeModal(); installGuide(true); } }, "앱 설치 방법", h("small", {}, "홈 화면에 아이콘으로 추가하기"))),
       [{ label: "닫기", fn: closeModal }]);
   };
   document.body.appendChild(b);
@@ -1487,6 +1547,7 @@ function viewAdmin() {
 })();
 
 helpBtn();
+installGuide(false);
 if (!CODE) viewCreate();
 else if (params.get("tv") === "1") viewTv();
 else if (IS_HOST) viewAdmin();
