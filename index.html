@@ -193,6 +193,11 @@ body.tv #timer { top: 3vh; padding: 1.2vh 3vh; font-size: 3.4vh; border-width: .
 #poll .opt i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(224, 82, 127, .32); transition: width 1s; } #poll .opt span { position: relative; } #poll .opt em { position: relative; display: block; font-style: normal; font-size: 24px; color: #a8355a; }
 #poll .vs { margin: -2px 0 8px; font-weight: 700; color: #ffd3e0; } #poll .pst { margin: 6px 0 10px; font-size: 14px; color: #eadcf2; }
 body.tv #poll .pbox { max-width: 70vw; padding: 4vh 3vw; } body.tv #poll h2 { font-size: 6vh; } body.tv #poll .opt { font-size: 5vh; padding: 3.2vh 2vw; } body.tv #poll .opt em { font-size: 6vh; } body.tv #poll .pst, body.tv #poll .pq { font-size: 3vh; } body.tv #poll .vs { font-size: 4vh; }
+#safepop { position: fixed; inset: 0; z-index: 59; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(30, 18, 38, .95); }
+#safepop .pbox { width: 100%; max-width: 440px; padding: 22px 16px 16px; text-align: center; color: #fff; background: #2a1a33; border: 3px solid var(--gilt); box-shadow: inset 0 0 0 3px #2a1a33, inset 0 0 0 5px var(--gilt), 0 0 40px rgba(217, 178, 92, .35); animation: rise .4s ease-out both; }
+#safepop h2 { margin: 0 0 10px; font-size: 20px; color: #ffe9a8; } #safepop .sw { margin: 0 0 12px; font-size: 38px; font-weight: 700; color: #fff; text-shadow: 3px 3px 0 var(--rose); }
+#safepop .pq { margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #eadcf2; } #safepop button { width: 100%; }
+body.tv #safepop .pbox { max-width: 70vw; padding: 5vh 4vw; } body.tv #safepop h2 { font-size: 5vh; } body.tv #safepop .sw { font-size: 13vh; } body.tv #safepop .pq { font-size: 3.4vh; }
 .safebox { padding: 10px 12px; background: #fff1c9; border: 2px solid var(--ink); font-size: 14px; } .safebox b { font-size: 17px; color: #a8355a; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips button { padding: 5px 10px; font-size: 13px; }
 /* TV */
@@ -589,7 +594,19 @@ function pollSync(p, role, vote) {
   document.body.appendChild(h("div", { id: "poll", role: "dialog", "aria-label": "밸런스 게임" }, box));
   if (closed) fx(bits(22, true), 1200);
 }
-function liveSync(st, role, vote) { if (!st) return; if (typeof st.safeword === "string") SAFE = st.safeword; timerSync(st.timer); pollSync(st.poll, role, vote); gameCheck(st); }
+function safeSync(role) {
+  if (role === "host" || !SAFE) return;
+  var k = "swap:" + CODE + ":sw" + (role === "tv" ? "tv" : ""), seen = store.get(k);
+  if (seen === SAFE || $("safepop")) return;
+  var changed = !!seen, ok = h("button", { class: "primary big", type: "button", onclick: function () { store.set(k, SAFE); wrap.remove(); } }, "확인했어요");
+  var wrap = h("div", { id: "safepop", role: "alertdialog", "aria-label": "세이프워드 안내" }, h("div", { class: "pbox" },
+    h("h2", {}, changed ? "세이프워드가 바뀌었어요" : "오늘의 세이프워드"), h("div", { class: "sw" }, "「" + SAFE + "」"),
+    h("p", { class: "pq" }, "오늘 만남 중 어떤 상황에서든 불편하면 이 말을 외쳐주세요. 이 말을 들은 사람은 하던 것을 바로 멈추고 상대를 먼저 살펴주세요."),
+    role === "tv" ? null : ok));
+  document.body.appendChild(wrap);
+  if (role === "tv") setTimeout(function () { store.set(k, SAFE); wrap.remove(); }, 20000);
+}
+function liveSync(st, role, vote) { if (!st) return; if (typeof st.safeword === "string") { if (SAFE && st.safeword !== SAFE) { var o = $("safepop"); if (o) o.remove(); } SAFE = st.safeword; } safeSync(role); timerSync(st.timer); pollSync(st.poll, role, vote); gameCheck(st); }
 function safeText(w) { return "오늘의 세이프워드는 「" + w + "」예요. 오늘 만남 중 어떤 상황에서든 불편하면 이 말을 외쳐주세요. 이 말을 들은 사람은 하던 것을 바로 멈추고 상대를 먼저 살펴주세요."; }
 var instEvt = null;
 window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instEvt = e; var b = document.getElementById("instNow"); if (b) b.style.display = ""; });
@@ -909,6 +926,7 @@ function pinModal(p) {
     var args = { p_code: CODE, p_player: p.id, p_pin: pin.value, p_name: p.claimed ? null : name.value,
       p_agree: p.claimed ? null : checks.every(function (c) { return c.checked; }) };
     rpc("player_login", args).then(function (r) {
+      if (r.ok && SAFE && !p.claimed) store.set("swap:" + CODE + ":sw", SAFE);
       if (!r.ok) return toast(msg(r.error));
       store.set("swap:" + CODE + ":p", r.token);
       closeModal(); viewPlayer();
