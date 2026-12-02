@@ -509,10 +509,11 @@ function h(tag, props) {
 function $(id) { return document.getElementById(id); }
 function setKids(el, kids) { el.textContent = ""; (function add(k) { if (Array.isArray(k)) k.forEach(add); else if (k) el.appendChild(k); })(kids); }
 
+var memStore = {};
 var store = {
-  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} },
+  get: function (k) { try { var v = localStorage.getItem(k); if (v != null) return v; } catch (e) {} return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null; },
+  set: function (k, v) { memStore[k] = String(v); try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { delete memStore[k]; try { localStorage.removeItem(k); } catch (e) {} },
   keys: function () { var out = [], i; try { for (i = 0; i < localStorage.length; i++) out.push(localStorage.key(i)); } catch (e) {} return out; }
 };
 
@@ -1835,7 +1836,15 @@ function viewAdmin() {
   function refresh() {
     return rpc("admin_state", { p_code: CODE, p_token: token }).then(function (r) {
       if (!r.ok) {
-        if (r.error === "auth") { store.del("swap:host"); stopLoop(); viewAdminLogin(); return false; }
+        if (r.error === "auth") {
+          stopLoop();
+          rpc("host_check", { p_session: token }).then(function (c) {
+            if (c.ok) { toast("이 방은 삭제됐거나 없는 방이에요. 방 목록으로 이동할게요."); setTimeout(function () { location.href = location.pathname; }, 1400); }
+            else if (c.error === "network") loop(refresh);
+            else { store.del("swap:host"); viewAdminLogin(); }
+          });
+          return false;
+        }
         return true;
       }
       paint(r); return true;
