@@ -574,18 +574,18 @@ function pollSync(p, role, vote) {
   if (pollUi.hideId === p.id + ":" + p.status) { if (el) el.remove(); pollUi.key = ""; return; }
   var key = JSON.stringify([p.id, p.status, p.voted, p.my, p.na, p.nb]);
   if (key === pollUi.key && el) return; pollUi.key = key; if (el) el.remove();
-  var closed = p.status === "closed", tot = closed ? Math.max(1, p.na + p.nb) : 1;
+  var closed = p.status === "closed", tot = closed ? Math.max(1, p.na + p.nb) : 1, watch = !!p.watch;
   function opt(c, text, n) {
     var pct = closed ? Math.round(n / tot * 100) : 0, bar = h("i", {});
-    var b = h(closed || role !== "player" ? "div" : "button", { class: "opt " + c + (p.my === c ? " mine" : ""), type: "button" }, bar, h("span", {}, text), closed ? h("em", {}, pct + "% · " + n + "명") : null);
-    if (closed) setTimeout(function () { bar.style.width = pct + "%"; }, 60); else if (role === "player") b.onclick = function () { vote(c); };
+    var b = h(closed || watch || role !== "player" ? "div" : "button", { class: "opt " + c + (p.my === c ? " mine" : ""), type: "button" }, bar, h("span", {}, text), closed ? h("em", {}, pct + "% · " + n + "명") : null);
+    if (closed) setTimeout(function () { bar.style.width = pct + "%"; }, 60); else if (role === "player" && !watch) b.onclick = function () { vote(c); };
     return b;
   }
   var hide = h("button", { type: "button", onclick: function () { pollUi.hideId = p.id + ":" + p.status; var e = $("poll"); if (e) e.remove(); pollUi.key = ""; } }, "닫기");
-  var box = h("div", { class: "pbox" }, h("h2", {}, closed ? "밸런스 게임 결과" : "밸런스 게임"), p.q ? h("p", { class: "pq" }, p.q) : null,
+  var box = h("div", { class: "pbox" }, h("h2", {}, closed ? "밸런스 게임 결과" : watch ? "밸런스 게임 · 함께 보기" : "밸런스 게임"), p.q ? h("p", { class: "pq" }, p.q) : null,
     opt("a", p.a, p.na), h("div", { class: "vs" }, "VS"), opt("b", p.b, p.nb),
-    h("p", { class: "pst" }, closed ? "총 " + (p.na + p.nb) + "명이 골랐어요. 누가 무엇을 골랐는지는 아무도 볼 수 없어요." : role === "player" ? (p.my ? "골랐어요. 결과가 나올 때까지 바꿀 수 있어요. (" + p.voted + "명 완료)" : "하나를 골라주세요. 익명이에요.") : p.total + "명 중 " + p.voted + "명이 골랐어요"),
-    role === "player" && (closed || p.my) ? hide : null);
+    h("p", { class: "pst" }, closed ? "총 " + (p.na + p.nb) + "명이 골랐어요. 누가 무엇을 골랐는지는 아무도 볼 수 없어요." : watch ? "다 같이 보고 손을 들거나 말로 골라요!" : role === "player" ? (p.my ? "골랐어요. 결과가 나올 때까지 바꿀 수 있어요. (" + p.voted + "명 완료)" : "하나를 골라주세요. 익명이에요.") : p.total + "명 중 " + p.voted + "명이 골랐어요"),
+    role === "player" && (closed || p.my || watch) ? hide : null);
   document.body.appendChild(h("div", { id: "poll", role: "dialog", "aria-label": "밸런스 게임" }, box));
   if (closed) fx(bits(22, true), 1200);
 }
@@ -1533,22 +1533,24 @@ function viewAdmin() {
   var bDeck = h("select", { id: "bDeck" }, Object.keys(BAL).map(function (k) { return h("option", { value: k }, k + " (" + BAL[k].length + "개)"); }), h("option", { value: "" }, "직접 입력"));
   var bA = h("input", { type: "text", id: "bA", maxlength: "50", placeholder: "선택 A" }), bB = h("input", { type: "text", id: "bB", maxlength: "50", placeholder: "선택 B" }), bUsed = {}, bState = h("div", { class: "notice" }, "진행 중인 질문이 없어요.");
   var bCustom = h("div", { class: "stack", style: "display:none" }, bA, bB);
+  var bWatch = h("input", { type: "checkbox", id: "bWatch" });
   bDeck.addEventListener("change", function () { bCustom.style.display = bDeck.value ? "none" : "flex"; });
   function nextBal() {
     var a, b, k = bDeck.value, left;
     if (k) { left = BAL[k].filter(function (q) { return !bUsed[k + q[0]]; }); if (!left.length) { BAL[k].forEach(function (q) { bUsed[k + q[0]] = 0; }); left = BAL[k]; toast("이 묶음을 한 바퀴 다 돌았어요. 처음부터 다시 나와요."); } a = left[Math.floor(Math.random() * left.length)]; bUsed[k + a[0]] = 1; b = a[1]; a = a[0]; }
     else { a = bA.value.trim(); b = bB.value.trim(); if (!a || !b) return toast("선택 A와 B를 모두 적어주세요."); }
-    call("admin_poll_start", { p_q: k || "", p_a: a, p_b: b }, "질문을 냈어요. 모든 화면에 떠요.");
+    call("admin_poll_start", { p_q: k || "", p_a: a, p_b: b, p_watch: bWatch.checked }, "질문을 냈어요. 모든 화면에 떠요.");
   }
   var balPanel = h("div", { class: "panel" }, h("h2", {}, "밸런스 게임"), h("p", { class: "muted" }, "질문을 내면 모두가 자기 폰에서 익명으로 고르고, 결과를 공개하면 몇 대 몇인지만 보여요."), bState,
     h("label", {}, "질문 묶음", bDeck), bCustom,
-    h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: nextBal }, "다음 질문 내기"), h("button", { type: "button", onclick: function () { call("admin_poll_close", {}, "결과를 공개했어요."); } }, "결과 공개")));
+    h("label", { class: "check" }, bWatch, "함께 보기 모드 (투표 없이 TV와 화면에 질문만 띄워 다 같이 보고 고르기)"),
+    h("div", { class: "row" }, h("button", { type: "button", class: "primary", onclick: nextBal }, "다음 질문 내기"), h("button", { type: "button", onclick: function () { call("admin_poll_close", {}, "질문을 마쳤어요."); } }, "결과 공개 / 질문 내리기")));
   function syncLive(st) {
     if (!safeTouched && document.activeElement !== safeIn) safeIn.value = st.safeword || "";
     safeHint.textContent = st.safeword ? "참가자는 입장할 때 이 말을 확인하고 동의해요. 비상 버튼과 TV 화면에도 보여요." : "아직 정하지 않았어요. 정해두면 입장 약속에 함께 들어가요.";
     tState.textContent = st.timer ? (st.timer.left > 0 ? "돌아가는 중: " + (st.timer.label || "타이머") + " · " + mmss(st.timer.left) + " 남음" : "방금 끝났어요.") : "돌아가는 타이머가 없어요.";
     var p = st.poll;
-    setKids(bState, !p ? [h("span", {}, "진행 중인 질문이 없어요.")] : p.status === "open" ? [h("strong", {}, p.a + "  VS  " + p.b), h("br"), h("span", {}, p.total + "명 중 " + p.voted + "명이 골랐어요. 다 고르면 '결과 공개'를 눌러요.")] : [h("strong", {}, "결과  " + p.a + " " + p.na + "명 : " + p.nb + "명 " + p.b)]);
+    setKids(bState, !p ? [h("span", {}, "진행 중인 질문이 없어요.")] : p.status === "open" ? [h("strong", {}, p.a + "  VS  " + p.b), h("br"), h("span", {}, p.watch ? "함께 보기 모드로 띄워둔 질문이에요. 다음 질문을 내거나 내리면 돼요." : p.total + "명 중 " + p.voted + "명이 골랐어요. 다 고르면 '결과 공개'를 눌러요.")] : [h("strong", {}, "결과  " + p.a + " " + p.na + "명 : " + p.nb + "명 " + p.b)]);
   }
   var secGame = h("div", { class: "tabsec", style: "display:none" }, timerPanel, balPanel, h("div", { class: "panel" }, h("h2", {}, "미니게임"), gameForm));
   var tabM = h("button", { type: "button", class: "on", "aria-pressed": "true", onclick: function () { setTab(false); } }, "판 진행");
