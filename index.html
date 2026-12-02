@@ -322,6 +322,8 @@ var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6
 var POLL_MS = 4000;
 
 var ERR = {
+  bad_login: "아이디나 비밀번호가 맞지 않아요.",
+  locked: "여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해주세요.",
   game_items: "항목을 다시 확인해주세요. 한 항목은 20자까지예요.",
   not_picker: "이번 판은 지목하는 쪽이 정해져 있어요.",
   no_room: "방을 찾을 수 없어요. 초대 링크를 다시 확인해주세요.",
@@ -659,63 +661,68 @@ function celebrate(names, notes) {
 }
 
 /* ---------------- 방 만들기 ---------------- */
+function hostForm(done) {
+  var id = h("input", { type: "text", id: "hostId", maxlength: "40", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+  var pw = h("input", { type: "password", id: "hostPw", maxlength: "72", autocomplete: "current-password" });
+  var btn = h("button", { class: "primary big", type: "submit" }, "로그인");
+  return h("form", { class: "stack", onsubmit: function (e) {
+    e.preventDefault(); btn.disabled = true;
+    rpc("host_login", { p_user: id.value, p_pass: pw.value }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) return toast(msg(r.error));
+      store.set("swap:host", r.session); done();
+    });
+  } }, h("label", {}, "아이디", id), h("label", {}, "비밀번호", pw), btn);
+}
 function viewCreate() {
   sosBtn(null);
   stopLoop();
-  var pw = h("input", { type: "password", id: "newPw", maxlength: "60", autocomplete: "new-password" });
-  var btn = h("button", { class: "primary big", type: "submit" }, "방 만들기");
-  var form = h("form", { class: "stack", onsubmit: function (e) {
-    e.preventDefault(); btn.disabled = true;
-    rpc("create_room", { p_title: "스왑 연애", p_admin_pw: pw.value }).then(function (r) {
-      btn.disabled = false;
-      if (!r.ok) return toast(msg(r.error));
-      store.set("swap:" + r.code + ":a", r.admin_token);
+  entry(true);
+  var session = store.get("swap:host");
+  var joined = [];
+  store.keys().forEach(function (k) { var m = /^swap:([0-9a-f]{12}):p$/.exec(k || ""); if (m) joined.push(m[1]); });
+  var joinedEl = joined.length ? h("div", { class: "stack" }, h("h3", {}, "참가자로 들어갔던 방"), joined.map(function (c, i) {
+    return h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + c; } }, "방 " + (i + 1) + " 참가자 화면으로");
+  })) : null;
+  if (!session) {
+    setKids($("app"), [h("div", { class: "panel" }, h("h1", {}, "진행자 로그인"),
+      h("p", { class: "muted" }, "방을 만들고 관리하려면 로그인하세요. 참가자는 초대 링크로 들어오면 돼요."), hostForm(viewCreate), joinedEl)]);
+    return;
+  }
+  var rows = h("div", { class: "stack" }, h("p", { class: "muted" }, "방 목록을 불러오는 중…")), picked = {};
+  var delBtn = h("button", { type: "button", disabled: true, onclick: delPicked }, "선택한 방 삭제");
+  var newBtn = h("button", { class: "primary big", type: "button", onclick: function () {
+    newBtn.disabled = true;
+    rpc("host_create_room", { p_session: session }).then(function (r) {
+      newBtn.disabled = false;
+      if (!r.ok) { if (r.error === "auth") { store.del("swap:host"); return viewCreate(); } return toast(msg(r.error)); }
       location.href = location.pathname + "?room=" + r.code + "&host=1";
     });
-  } },
-    h("label", {}, "진행자 비밀번호 (4자 이상, 진행자만 알고 있기)", pw),
-    btn);
-  var mine = {};
-  store.keys().forEach(function (k) {
-    var m = /^swap:([0-9a-f]{12}):(a|p)$/.exec(k || "");
-    if (m) { mine[m[1]] = mine[m[1]] || {}; mine[m[1]][m[2]] = 1; }
-  });
-  var codes = Object.keys(mine), picked = {};
-  var rows = h("div", { class: "stack" });
-  var delBtn = h("button", { type: "button", disabled: true, onclick: delPicked }, "선택한 방 삭제");
-  function forget(code) { store.keys().forEach(function (k) { if (k && k.indexOf("swap:" + code + ":") === 0) store.del(k); }); }
-  function syncDel() { delBtn.disabled = !codes.some(function (c) { return picked[c]; }); }
-  codes.forEach(function (code, i) {
-    var info = h("span", {}, "방 " + (i + 1));
-    var cb = mine[code].a ? h("input", { type: "checkbox", id: "pickRoom" + i, "aria-label": "방 " + (i + 1) + " 선택" }) : null;
-    if (cb) cb.addEventListener("change", function () { picked[code] = cb.checked; syncDel(); });
-    var row = h("div", { class: "row roomrow" }, cb, info,
-      mine[code].a ? h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + code + "&host=1"; } }, "진행자로 들어가기") : null,
-      h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + code; } }, "참가자로 들어가기"));
-    rows.appendChild(row);
-    if (mine[code].a) rpc("admin_state", { p_code: code, p_token: store.get("swap:" + code + ":a") }).then(function (r) {
-      if (r.ok) info.textContent = "방 " + (i + 1) + " · " + r.players.length + "명 · 판 " + r.rounds.length + "개";
-      else if (r.error === "auth") { forget(code); picked[code] = false; row.remove(); syncDel(); }
-    });
-  });
+  } }, "새 방 만들기");
+  function syncDel() { delBtn.disabled = !Object.keys(picked).some(function (c) { return picked[c]; }); }
   function delPicked() {
-    var list = codes.filter(function (c) { return picked[c]; });
+    var list = Object.keys(picked).filter(function (c) { return picked[c]; });
     if (!list.length) return;
     confirmBox("방 삭제", h("p", {}, "선택한 방 " + list.length + "개를 삭제할까요? 명단과 편지가 모두 지워지고 되돌릴 수 없어요."), "삭제", function () {
-      Promise.all(list.map(function (c) {
-        return rpc("admin_delete_room", { p_code: c, p_token: store.get("swap:" + c + ":a") }).then(function (r) { if (r.ok || r.error === "auth") forget(c); return r; });
-      })).then(function (rs) {
-        toast(rs.every(function (r) { return r.ok || r.error === "auth"; }) ? "삭제했어요." : "일부는 삭제하지 못했어요. 다시 해주세요.");
+      Promise.all(list.map(function (c) { return rpc("admin_delete_room", { p_code: c, p_token: session }); })).then(function (rs) {
+        toast(rs.every(function (r) { return r.ok; }) ? "삭제했어요." : "일부는 삭제하지 못했어요. 다시 해주세요.");
         viewCreate();
       });
     });
   }
-  entry(true);
-  setKids($("app"), [h("div", { class: "panel" },
-    h("h1", {}, "익명 편지 게임 방 만들기"),
+  setKids($("app"), [h("div", { class: "panel" }, h("h1", {}, "방 관리"),
     h("p", { class: "muted" }, "방을 만들면 초대 링크가 생겨요. 링크를 받은 사람만 들어올 수 있어요."),
-    form,
-    codes.length ? h("div", { class: "stack" }, h("h3", {}, "이 기기에서 들어갔던 방"), rows, codes.some(function (c) { return mine[c].a; }) ? delBtn : null) : null)]);
+    newBtn, h("h3", {}, "만든 방"), rows, delBtn, joinedEl,
+    h("button", { class: "ghost", type: "button", onclick: function () { store.del("swap:host"); viewCreate(); } }, "로그아웃"))]);
+  rpc("host_rooms", { p_session: session }).then(function (r) {
+    if (!r.ok) { if (r.error === "auth") { store.del("swap:host"); viewCreate(); } else toast(msg(r.error)); return; }
+    setKids(rows, r.rooms.length ? r.rooms.map(function (x, i) {
+      var cb = h("input", { type: "checkbox", id: "pickRoom" + i, "aria-label": x.created + " 방 선택" });
+      cb.addEventListener("change", function () { picked[x.code] = cb.checked; syncDel(); });
+      return h("div", { class: "row roomrow" }, cb, h("span", {}, x.created + " · " + x.slots + "명 중 " + x.joined + "명 입장 · 판 " + x.rounds + "개"),
+        h("button", { class: "mini", type: "button", onclick: function () { location.href = location.pathname + "?room=" + x.code + "&host=1"; } }, "진행자로 들어가기"));
+    }) : [h("p", { class: "muted" }, "아직 만든 방이 없어요.")]);
+  });
 }
 
 /* ---------------- 참가자: 이름 고르기 ---------------- */
@@ -1132,21 +1139,13 @@ function viewAdminLogin() {
   sosBtn(null);
   entry(true);
   stopLoop();
-  var pw = h("input", { type: "password", id: "adminPw", autocomplete: "current-password" });
-  var form = h("form", { class: "stack", onsubmit: function (e) {
-    e.preventDefault();
-    rpc("admin_login", { p_code: CODE, p_admin_pw: pw.value }).then(function (r) {
-      if (!r.ok) return toast(msg(r.error));
-      store.set("swap:" + CODE + ":a", r.admin_token); viewAdmin();
-    });
-  } }, h("label", {}, "진행자 비밀번호", pw), h("button", { class: "primary big", type: "submit" }, "진행자 화면 열기"));
-  setKids($("app"), [h("div", { class: "panel" }, h("h1", {}, "진행자 화면"), form),
+  setKids($("app"), [h("div", { class: "panel" }, h("h1", {}, "진행자 로그인"), hostForm(viewAdmin)),
     h("footer", {}, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면으로"))]);
 }
 function viewAdmin() {
   sosBtn(null);
   entry(false);
-  var token = store.get("swap:" + CODE + ":a");
+  var token = store.get("swap:host");
   if (!token) return viewAdminLogin();
   var titleEl = h("h1", {}, "진행자 화면");
   var playersEl = h("div", { class: "stack" });
@@ -1322,7 +1321,7 @@ function viewAdmin() {
   var link = h("div", { class: "linkbox" }, inviteUrl());
   setKids($("app"), [
     h("div", { class: "panel" }, h("div", { class: "row between" }, titleEl,
-      h("div", { class: "row" }, h("a", { class: "ghost", href: "guide/", target: "_blank", rel: "noopener" }, "진행 가이드"),
+      h("div", { class: "row" }, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname; } }, "방 목록"), h("a", { class: "ghost", href: "guide/", target: "_blank", rel: "noopener" }, "진행 가이드"),
       h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname + "?room=" + CODE; } }, "참가자 화면"))),
       h("h3", {}, "초대 링크"), link,
       h("button", { type: "button", onclick: function () {
@@ -1466,7 +1465,7 @@ function viewAdmin() {
   function refresh() {
     return rpc("admin_state", { p_code: CODE, p_token: token }).then(function (r) {
       if (!r.ok) {
-        if (r.error === "auth") { store.del("swap:" + CODE + ":a"); stopLoop(); viewAdminLogin(); return false; }
+        if (r.error === "auth") { store.del("swap:host"); stopLoop(); viewAdminLogin(); return false; }
         return true;
       }
       paint(r); return true;
