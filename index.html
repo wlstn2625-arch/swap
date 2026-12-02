@@ -618,19 +618,20 @@ var ICO = {
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5" fill="none" stroke="#33203f" stroke-width="2"/><path d="M13 4h7v7M20 4l-9 9" fill="none" stroke="#33203f" stroke-width="2"/></svg>'
 };
 function installGuide(force) {
-  if (!force && (isStandalone() || store.get("swap:inst") || params.get("tv") === "1")) return;
-  var ua = navigator.userAgent || "", kakao = /KAKAOTALK/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua), samsung = /SamsungBrowser/i.test(ua);
+  var ua = navigator.userAgent || "", kakao = /KAKAOTALK/i.test(ua);
+  if (!force && (isStandalone() || (!kakao && store.get("swap:inst")) || params.get("tv") === "1")) return;
+  var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua), samsung = /SamsungBrowser/i.test(ua);
   if (!force && !kakao && !ios && !android) return;
   var old = $("inst"); if (old) old.remove();
   function li(no, html, ico) { var e = document.createElement("li"); e.innerHTML = '<span class="no">' + no + "</span><span>" + html + "</span>" + (ico || ""); return e; }
-  function close() { store.set("swap:inst", "1"); wrap.remove(); }
+  function close() { if (!kakao) store.set("swap:inst", "1"); wrap.remove(); }
   var list = document.createElement("ol"), lead, extra = [];
   if (kakao) {
-    lead = "카카오톡 안에서는 설치가 안 돼요. 먼저 브라우저로 열어주세요.";
+    lead = "카카오톡 안에서 하면 화면이 닫힐 때마다 입장이 풀리고 설치도 안 돼서 번거로워요. 아래 버튼으로 " + (ios ? "Safari" : "브라우저") + "에서 열어주세요.";
     extra.push(h("button", { class: "primary big go", type: "button", onclick: function () { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); } }, ios ? "Safari로 열기" : "브라우저로 열기"));
     list.appendChild(li(1, "위 버튼을 눌러 <b>" + (ios ? "Safari" : "크롬이나 삼성 인터넷") + "</b>로 열어요.", ICO.out));
     list.appendChild(li(2, "버튼이 안 먹으면 " + (ios ? "오른쪽 아래 <b>공유 버튼</b> → <b>Safari로 열기</b>" : "오른쪽 위 <b>점 세 개</b> → <b>다른 브라우저로 열기</b>") + "를 눌러요.", ios ? ICO.share : ICO.dots));
-    list.appendChild(li(3, "열린 화면에서 설치 방법을 이어서 알려드려요."));
+    list.appendChild(li(3, "열린 화면에서 <b>이름과 PIN</b>을 정하고 시작해요. 홈 화면에 추가하는 방법도 이어서 알려드려요."));
   } else if (ios) {
     lead = "홈 화면에 추가하면 앱처럼 한 번에 열 수 있어요.";
     list.appendChild(li(1, "화면 아래(또는 위)의 <b>공유 버튼</b>을 눌러요.", ICO.share));
@@ -647,9 +648,9 @@ function installGuide(force) {
     list.appendChild(li(4, "홈 화면의 <b>스왑 연애</b> 아이콘으로 들어와 이름과 PIN을 넣어요."));
   }
   var wrap = h("div", { id: "inst", role: "dialog", "aria-label": "앱 설치 안내" },
-    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "스왑 연애 설치하기"), h("p", { class: "lead" }, lead),
+    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, kakao ? (ios ? "Safari로 열어주세요" : "브라우저로 열어주세요") : "스왑 연애 설치하기"), h("p", { class: "lead" }, lead),
     kakao ? extra : null, list, kakao ? null : extra,
-    h("button", { class: "skip", type: "button", onclick: close }, "설치 없이 계속하기"),
+    h("button", { class: "skip", type: "button", onclick: close }, kakao ? "그래도 카카오톡에서 계속하기" : "설치 없이 계속하기"),
     h("p", { class: "tiny" }, "나중에 설치하려면 화면 구석의 '가이드' 버튼 → '앱 설치 방법'을 누르면 돼요."));
   document.body.appendChild(wrap);
 }
@@ -1588,6 +1589,11 @@ function viewAdmin() {
         var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inviteUrl()) : Promise.reject();
         p.then(function () { toast("초대 링크를 복사했어요."); }).catch(function () { toast("링크를 길게 눌러 복사해주세요."); });
       } }, "초대 링크 복사"),
+      h("button", { type: "button", onclick: function () {
+        var t = "[스왑 연애 초대]\n아래 링크를 누른 뒤, 아이폰은 Safari로, 갤럭시는 크롬이나 삼성 인터넷으로 열어주세요.\n카카오톡 안에서 하면 화면이 닫힐 때마다 입장이 풀려서 번거로워요.\n(링크를 누르면 뜨는 안내에서 '브라우저로 열기' 버튼을 누르면 돼요)\n\n" + inviteUrl();
+        var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject();
+        p.then(function () { toast("안내 문구와 링크를 복사했어요. 단톡방에 붙여넣으세요."); }).catch(function () { openModal("안내 문구", h("textarea", { style: "min-height:180px", readonly: "readonly" }, t), [{ label: "닫기", fn: closeModal }]); });
+      } }, "안내 문구와 함께 복사 (브라우저로 열기 안내 포함)"),
       h("a", { class: "ghost", href: location.pathname + "?room=" + CODE + "&tv=1", target: "_blank", rel: "noopener" }, "TV 화면 열기 (큰 화면에 띄우는 진행 상황판)"),
       h("p", { class: "muted" }, "진행자도 누가 누구에게 보냈는지, 편지 내용은 볼 수 없어요. 게임에 참여하려면 참가자 화면에서 내 이름으로 입장하세요."),
       h("button", { class: "ghost", type: "button", onclick: function () {
