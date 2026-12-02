@@ -41,6 +41,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #opening.mini { top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 62px; height: 104px; padding: 0; background: transparent; cursor: pointer; }
 #opening.mini video { border: 2px solid var(--gilt); box-shadow: 0 0 0 2px var(--ink); pointer-events: none; }
 #opening .ctl { display: flex; gap: 8px; }
+#tapsnd { position: absolute; left: 50%; top: 42%; z-index: 3; transform: translate(-50%, -50%); padding: 14px 20px; white-space: nowrap; font-size: 18px; font-weight: 700; color: var(--ink); background: var(--cream); border: 3px solid var(--ink); box-shadow: 0 0 0 3px #fff, 5px 5px 0 rgba(0, 0, 0, .45); pointer-events: none; }
+#tapsnd[hidden] { display: none; }
+#opening.mini #tapsnd { display: none; }
 #opening.mini .over { display: none; }
 #opening .replay { display: none; position: absolute; left: 0; right: 0; bottom: -20px; font-size: 11px; color: var(--cream); text-align: center; }
 #opening.mini .replay { display: block; }
@@ -111,9 +114,10 @@ body.grow .br, body.grow .grp { animation: pop .45s both; animation-delay: calc(
 </head>
 <body>
 <div id="opening" class="on" role="button" aria-label="오프닝 다시 보기">
-  <video id="ov" src="opening.mp4" poster="opening.jpg" playsinline muted autoplay preload="auto"></video>
+  <video id="ov" src="opening.mp4" poster="opening.jpg" playsinline preload="auto"></video>
+  <div id="tapsnd" hidden>화면을 누르면 소리가 켜져요</div>
   <div class="over"><h1>스왑 연애 진행 가이드</h1><p class="cap">스왑 연애 여러분, 장미 궁전의 무도회에 오신 것을 환영합니다. 비밀 편지 놀이의 예법을 알려 드리겠습니다.</p>
-  <div class="ctl"><button class="plain" id="snd" type="button">소리 켜기</button><button class="plain" id="skip" type="button">건너뛰기</button></div></div>
+  <div class="ctl"><button class="plain" id="snd" type="button">소리 끄기</button><button class="plain" id="skip" type="button">건너뛰기</button></div></div>
   <span class="replay">다시 보기</span>
 </div>
 <main>
@@ -187,19 +191,33 @@ document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cu
 
 var op = $("opening"), ov = $("ov");
 function shrink() { if (op.classList.contains("mini")) return; ov.pause(); document.body.classList.add("grow"); op.classList.add("mini"); }
-function playOpening() {
-  op.classList.remove("mini"); ov.currentTime = 0;
-  var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); });
+var sndOff = false;
+function sndLabel() { $("snd").textContent = ov.muted ? "소리 켜기" : "소리 끄기"; }
+function startOpening() {
+  ov.muted = sndOff; $("tapsnd").hidden = true; sndLabel();
+  var pr = ov.play();
+  if (pr && pr.catch) pr.catch(function () {
+    if (sndOff) return shrink();
+    ov.muted = true; $("tapsnd").hidden = false; sndLabel();
+    var p2 = ov.play(); if (p2 && p2.catch) p2.catch(function () { shrink(); });
+  });
 }
+function playOpening() { op.classList.remove("mini"); ov.currentTime = 0; startOpening(); }
+function tapSound() {
+  if ($("tapsnd").hidden || op.classList.contains("mini")) return;
+  $("tapsnd").hidden = true; ov.muted = false; ov.currentTime = 0; sndLabel();
+  var pr = ov.play(); if (pr && pr.catch) pr.catch(function () {});
+}
+document.addEventListener("click", tapSound, true); document.addEventListener("touchend", tapSound, true);
 $("skip").addEventListener("click", function (e) { e.stopPropagation(); shrink(); });
-$("snd").addEventListener("click", function (e) { e.stopPropagation(); ov.muted = !ov.muted; $("snd").textContent = ov.muted ? "소리 켜기" : "소리 끄기"; });
+$("snd").addEventListener("click", function (e) { e.stopPropagation(); if (!$("tapsnd").hidden) return; ov.muted = !ov.muted; sndOff = ov.muted; sndLabel(); });
 ov.addEventListener("ended", shrink);
 ov.addEventListener("timeupdate", function () { if (ov.duration && ov.currentTime >= ov.duration - 0.2 && !ov.paused) shrink(); });
 op.addEventListener("click", function () { if (op.classList.contains("mini")) playOpening(); });
 (function () {
   var id = location.hash.slice(1);
   if (byId[id]) { shrink(); openNode(id, $("n-" + id)); }
-  else { var pr = ov.play(); if (pr && pr.catch) pr.catch(function () { shrink(); }); }
+  else startOpening();
 })();
 </script>
 </body>
