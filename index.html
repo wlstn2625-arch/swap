@@ -147,6 +147,24 @@ button.pressed { animation: press .38s ease-out; }
 #twinkle i { position: absolute; width: 14px; height: 14px; background: var(--spark) center / contain no-repeat; image-rendering: pixelated; opacity: 0; animation: twk 3.2s ease-in-out infinite; }
 @keyframes twk { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0deg); } 50% { opacity: .95; transform: scale(1.25) rotate(45deg); } }
 .panel h2::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 8px; vertical-align: 0; background: var(--spark) center / contain no-repeat; image-rendering: pixelated; animation: twk 2.6s ease-in-out infinite; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.presets button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 10px; text-align: left; background: #fff1c9; }
+.presets button b { font-size: 15px; } .presets button small { font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+/* TV */
+body.tv { overflow: hidden; }
+body.tv #help, body.tv #sos { display: none !important; }
+#tv { position: fixed; inset: 0; background: rgba(34, 20, 43, .9); display: grid; grid-template-columns: minmax(0, 38vw) 1fr; gap: 3vw; align-items: center; padding: 4vh 4vw; color: #fff; }
+#tv .tvposter { height: 92vh; max-width: 100%; aspect-ratio: 9 / 16; justify-self: end; background: url("poster.jpg") center / cover no-repeat; border: .5vh solid var(--gilt); box-shadow: 0 0 0 .5vh var(--ink), 0 0 6vh rgba(217, 178, 92, .45); }
+#tv .tvmain { display: flex; flex-direction: column; gap: 2.4vh; min-width: 0; }
+#tv .tvkick { font-size: 3.4vh; color: #ffd3e0; font-weight: 700; }
+#tv h1 { margin: 0; font-size: 9vh; line-height: 1.15; color: #ffe9a8; text-shadow: .5vh .5vh 0 var(--ink); }
+#tv .tvtopic { font-size: 4vh; padding: 1.6vh 2.4vh; background: rgba(42, 26, 51, .85); border: .4vh solid var(--gilt); }
+#tv .tvsub { font-size: 3.6vh; color: #f5ecfa; }
+#tv .tvbar { height: 5.5vh; background: rgba(42, 26, 51, .85); border: .4vh solid var(--gilt); }
+#tv .tvbar i { display: block; height: 100%; background: var(--rose); transition: width .8s; }
+#tv .tvcount { font-size: 5vh; font-weight: 700; }
+#tv .tvfoot { font-size: 2.6vh; color: #eadcf2; }
+@media (max-aspect-ratio: 1/1) { #tv { grid-template-columns: 1fr; } #tv .tvposter { display: none; } }
 h4.grp { margin: 10px 0 0; padding: 5px 10px; font-size: 15px; color: #fff; background: #7a4fa3; border: 2px solid var(--ink); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border: 2px solid #fff; max-width: calc(100% - 32px); z-index: 30; display: none; text-align: center; }
 #modal { position: fixed; inset: 0; background: rgba(51, 32, 63, .55); z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -424,6 +442,7 @@ function playGame(g) {
     h("button", { type: "button", onclick: function () { wrap.remove(); } }, "닫기"));
   var wrap = h("div", { id: "game", role: "dialog", "aria-label": "미니게임 결과" }, box);
   document.body.appendChild(wrap);
+  if (document.body.classList.contains("tv")) { try { box.style.zoom = Math.max(1, Math.min(window.innerHeight / 700, window.innerWidth / 470)).toFixed(2); } catch (e) {} }
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (g.kind === "wheel") {
     var items = g.bottom, n = items.length, step = 360 / n, idx = Math.floor(rng(g.seed)() * n), stops = [], i;
@@ -478,6 +497,31 @@ function gameCheck(st) {
     }
   }, true);
 })();
+function viewTv() {
+  document.body.classList.remove("entry"); document.body.classList.add("tv");
+  var kick = h("div", { class: "tvkick" }, "스왑 연애"), ttl = h("h1", {}, "무도회 준비 중"), topic = h("div", { class: "tvtopic" }), sub = h("div", { class: "tvsub" });
+  var fill = h("i", {}), bar = h("div", { class: "tvbar" }, fill), cnt = h("div", { class: "tvcount" }), foot = h("div", { class: "tvfoot" }, "단톡방의 초대 링크로 들어오세요. 궁금한 건 화면 구석의 '가이드' 버튼.");
+  setKids($("app"), [h("div", { id: "tv" }, h("div", { class: "tvposter" }), h("div", { class: "tvmain" }, kick, ttl, topic, sub, bar, cnt, foot))]);
+  function show(el, on) { el.style.display = on ? "" : "none"; }
+  loop(function () {
+    return rpc("tv_state", { p_code: CODE }).then(function (st) {
+      if (!st.ok) { ttl.textContent = "방을 찾을 수 없어요"; return true; }
+      var o = st.open, who;
+      if (o) {
+        who = o.picker === "F" ? "여자만 " : o.picker === "M" ? "남자만 " : "";
+        kick.textContent = o.seq + "판 진행 중"; ttl.textContent = o.title; topic.textContent = "주제: " + o.prompt; show(topic, !!o.prompt);
+        sub.textContent = o.mode === "host" ? who + "좋은 사람과 피하고 싶은 사람을 골라요. 진행자만 봐요." : o.mode === "rank" ? who + "함께하고 싶은 사람을 1지망부터 골라요." : who + "마음에 드는 사람에게 편지를 보내요.";
+        fill.style.width = (o.total ? Math.round(o.done / o.total * 100) : 0) + "%"; show(bar, true); cnt.textContent = o.total + "명 중 " + o.done + "명 완료"; show(cnt, true);
+      } else {
+        show(topic, false); show(bar, false);
+        if (st.last) { kick.textContent = st.last.seq + "판 마감"; ttl.textContent = st.last.title; sub.textContent = st.last.mode === "host" ? "결과는 진행자만 확인해요. 다음 판을 기다려 주세요." : "결과가 나왔어요. 각자 화면을 확인하세요."; show(cnt, false); }
+        else { kick.textContent = "스왑 연애"; ttl.textContent = "무도회 준비 중"; sub.textContent = "모두 입장하면 첫 판을 시작해요."; cnt.textContent = st.slots + "명 중 " + st.joined + "명 입장"; show(cnt, true); }
+      }
+      gameCheck(st);
+      return true;
+    });
+  });
+}
 function helpBtn() {
   if ($("help")) return;
   var b = h("button", { id: "help", type: "button", "aria-label": "가이드 보기" }, h("b", {}, "?"), "가이드");
@@ -1213,6 +1257,25 @@ function viewAdmin() {
     ok.push("도움 요청으로 표시된 조합은 이 판에서도 이어지지 않아요.");
     return { ok: ok, warn: warn };
   }
+  var PRESETS = [
+    ["분위기 파악", "먼저 속마음만 조사 (진행자만 봄)", { t: "속마음 조사", mode: "host", pick: "all", send: 2, recv: 2, partner: false, couple: false, cancel: true, note: "", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["본게임", "익명 편지, 서로 지목하면 매칭", { t: "첫인상 편지", mode: "free", pick: "all", send: 1, recv: 2, partner: false, couple: false, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["여자의 선택", "여자만 고르고 한 명씩 짝", { t: "여자의 선택", mode: "free", pick: "F", send: 1, recv: 1, partner: false, couple: false, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["전원 짝짓기", "1~3지망으로 모두 짝 배정", { t: "짝 정하기", mode: "rank", pick: "all", send: 1, recv: 1, partner: false, couple: false, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["커플 합의", "네 사람 모두 원할 때만 매칭", { t: "커플 합의 판", mode: "free", pick: "all", send: 1, recv: 2, partner: false, couple: true, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["추리 놀이", "익명 편지 + 누가 보냈나 맞히기", { t: "누가 보냈을까", mode: "free", pick: "all", send: 2, recv: 3, partner: true, couple: false, cancel: true, note: "", named: false, seal: true, hide: true, guess: true, peek: false, reward: "벌주 면제권", penalty: "원샷" }]
+  ];
+  function applyPreset(v) {
+    rTitle.value = v.t; rMode.value = v.mode; rPicker.value = v.pick; rSend.value = v.send; rRecv.value = v.recv;
+    rPartner.checked = v.partner; rCouple.checked = v.couple; rCancel.checked = v.cancel; rNote.value = v.note; rNamed.checked = v.named;
+    rSeal.checked = v.seal; rHide.checked = v.hide; rCheckin.checked = true; rGuess.checked = v.guess; rPeek.checked = v.peek; rPrompt.value = "";
+    rReward.value = v.reward || ""; rPenalty.value = v.penalty || ""; rPeekCost.value = "";
+    [rGuess, rPeek, rMode].forEach(function (el) { el.dispatchEvent(new Event("change")); });
+    toast("'" + v.t + "' 설정을 채웠어요. 고칠 게 없으면 맨 아래 버튼을 누르세요.");
+  }
+  var presetBox = h("div", { class: "presets" }, PRESETS.map(function (ps) {
+    return h("button", { type: "button", onclick: function () { applyPreset(ps[2]); } }, h("b", {}, ps[0]), h("small", {}, ps[1]));
+  }));
   var roundForm = h("form", { class: "stack", onsubmit: function (e) {
     e.preventDefault();
     var a = roundArgs(), br = roundBrief(a);
@@ -1225,6 +1288,7 @@ function viewAdmin() {
         closeModal(); call("admin_save_round", a, "판을 만들었어요. '시작'을 누르면 열려요.").then(function (r) { if (r.ok) { rTitle.value = ""; rPrompt.value = ""; } });
       } }]);
   } },
+    h("h4", { class: "grp" }, "추천 구성 (누르면 아래 설정이 채워져요)"), presetBox,
     h("h4", { class: "grp" }, "1. 기본"),
     h("label", {}, "판 제목", rTitle),
     h("label", {}, "지목 방식", rMode),
@@ -1257,6 +1321,7 @@ function viewAdmin() {
         var p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(inviteUrl()) : Promise.reject();
         p.then(function () { toast("초대 링크를 복사했어요."); }).catch(function () { toast("링크를 길게 눌러 복사해주세요."); });
       } }, "초대 링크 복사"),
+      h("a", { class: "ghost", href: location.pathname + "?room=" + CODE + "&tv=1", target: "_blank", rel: "noopener" }, "TV 화면 열기 (큰 화면에 띄우는 진행 상황판)"),
       h("p", { class: "muted" }, "진행자도 누가 누구에게 보냈는지, 편지 내용은 볼 수 없어요. 게임에 참여하려면 참가자 화면에서 내 이름으로 입장하세요."),
       h("button", { class: "ghost", type: "button", onclick: function () {
         confirmBox("이 방 삭제", h("p", {}, "이 방을 삭제할까요? 명단과 편지가 모두 지워지고 되돌릴 수 없어요."), "삭제", function () {
@@ -1416,6 +1481,7 @@ function viewAdmin() {
 
 helpBtn();
 if (!CODE) viewCreate();
+else if (params.get("tv") === "1") viewTv();
 else if (IS_HOST) viewAdmin();
 else viewPlayer();
 </script>
