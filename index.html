@@ -128,6 +128,14 @@ body.entry #help { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 #game .reslist span { padding: 6px 8px; border: 2px solid var(--gilt); background: rgba(255, 255, 255, .08); opacity: 0; }
 #game .reslist span.show { animation: resPop .45s both; opacity: 1; }
 #game .reslist b { color: #ffe9a8; }
+.revlist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; }
+.rev { padding: 10px 12px; font-size: 18px; font-weight: 700; color: var(--ink); background: #fff8fc; border: 2px solid var(--gilt); box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--ink); opacity: 0; }
+.rev.show { opacity: 1; animation: resPop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.revlist.one .rev { padding: 26px 16px; font-size: 23px; line-height: 1.5; }
+.tabsec { display: flex; flex-direction: column; gap: 16px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 4px; }
+.tabs button { flex: 1; padding: 11px 6px; font-weight: 700; background: rgba(255, 255, 255, .82); }
+.tabs button.on { background: var(--rose); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 rgba(0, 0, 0, .35); }
 .wheelwrap { position: relative; width: 288px; height: 288px; margin: 6px auto 0; }
 .wheelwrap::before { content: ""; position: absolute; z-index: 2; left: 50%; top: -8px; margin-left: -13px; border: 13px solid transparent; border-top: 24px solid #ffe9a8; filter: drop-shadow(0 2px 0 #33203f); }
 .wheel { position: absolute; inset: 0; border-radius: 50%; border: 5px solid var(--gilt); box-shadow: 0 0 0 3px #33203f, 0 0 24px rgba(255, 233, 168, .5); transition: transform 4.6s cubic-bezier(.12, .78, .14, 1); }
@@ -461,14 +469,21 @@ var GCOL = ["#e0527f", "#ffe9a8", "#8fd3ff", "#b7f0a8", "#f9b3c8", "#ffb347", "#
 function playGame(g) {
   var old = $("game"); if (old) old.remove();
   var res = h("div", { class: "res" }), stage = h("div", {}), list = h("div", { class: "reslist" });
-  var box = h("div", { class: "gbox" }, h("h2", {}, g.title || (g.kind === "wheel" ? "운명의 돌림판" : "운명의 사다리")),
-    h("p", { class: "gsub" }, g.kind === "wheel" ? "진행자가 돌림판을 돌렸어요" : "진행자가 사다리를 탔어요"), stage, res, g.kind === "ladder" ? list : null,
+  var box = h("div", { class: "gbox" }, h("h2", {}, g.title || (g.kind === "wheel" ? "운명의 돌림판" : g.kind === "ladder" ? "운명의 사다리" : "운명의 결과")),
+    h("p", { class: "gsub" }, g.kind === "wheel" ? "진행자가 돌림판을 돌렸어요" : "진행자가 사다리를 탔어요"), stage, g.kind === "reveal" ? null : res, g.kind === "ladder" ? list : null,
     h("button", { type: "button", onclick: function () { wrap.remove(); } }, "닫기"));
   var wrap = h("div", { id: "game", role: "dialog", "aria-label": "미니게임 결과" }, box);
   document.body.appendChild(wrap);
   if (document.body.classList.contains("tv")) { try { box.style.zoom = Math.max(1, Math.min(window.innerHeight / 700, window.innerWidth / 470)).toFixed(2); } catch (e) {} }
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (g.kind === "wheel") {
+  if (g.kind === "reveal") {
+    box.querySelector(".gsub").textContent = (g.top && g.top[0]) || "진행자가 결과를 뽑았어요";
+    var rl = h("div", { class: "revlist" + (g.bottom.length === 1 ? " one" : "") }); stage.appendChild(rl);
+    g.bottom.forEach(function (t, k) {
+      var sp = h("div", { class: "rev" }, t); rl.appendChild(sp);
+      setTimeout(function () { sp.className = "rev show"; if (k === g.bottom.length - 1) fx(bits(26, true), 1300); }, still ? 0 : 500 + k * 750);
+    });
+  } else if (g.kind === "wheel") {
     var items = g.bottom, n = items.length, step = 360 / n, idx = Math.floor(rng(g.seed)() * n), stops = [], i;
     var wcol = ["#ffe9a8", "#f9b3c8", "#fff8fc", "#e9c8ff", "#ffd3a8", "#c8f0e0"];
     for (i = 0; i < n; i++) stops.push(wcol[(i % wcol.length === 0 && i === n - 1 && n > 1) ? 1 : i % wcol.length] + " " + (i * step) + "deg " + ((i + 1) * step) + "deg");
@@ -1246,29 +1261,85 @@ function viewAdmin() {
   var rMode = h("select", { id: "rMode" }, h("option", { value: "free" }, "자유 지목 (편지 보내기)"), h("option", { value: "rank" }, "순위 지목 자동 배정 (1~3지망 → 전원 짝짓기)"), h("option", { value: "host" }, "진행자만 보는 판 (좋은 사람·싫은 사람 → 진행자만 확인)"));
   var rCouple = h("input", { type: "checkbox", id: "rCouple" });
   var lastSt = null;
-  var gKind = h("select", { id: "gKind" }, h("option", { value: "wheel" }, "돌림판 (하나를 뽑기)"), h("option", { value: "ladder" }, "사다리타기 (이름마다 결과 짝짓기)"));
+  var DECKS = {
+    "가벼운 질문": ["오늘 여기서 제일 옷 잘 입은 사람은?", "첫인상과 지금 인상이 가장 다른 사람은?", "오늘 가장 많이 웃게 해준 사람은?", "같이 여행 가면 제일 재밌을 것 같은 사람은?", "내 애인의 귀여운 버릇 하나만 말하기", "요즘 가장 빠져 있는 것은?", "여기서 제일 술이 셀 것 같은 사람은?", "무인도에 한 명만 데려간다면 누구?", "오늘 모임에서 가장 기대되는 순간은?", "가장 최근에 설렜던 순간은?"],
+    "설레는 질문": ["오늘 눈이 가장 자주 간 사람은? (이름 대신 힌트만)", "이성에게 가장 약한 포인트는?", "첫 데이트에서 꼭 하고 싶은 것은?", "받으면 바로 설레는 한마디는?", "스킨십 중 가장 좋아하는 것은?", "내 애인에게 반했던 순간은?", "이상형에 가장 가까운 사람의 특징 하나만", "오늘 누군가에게 해주고 싶은 칭찬은?", "연애할 때 내가 가장 자신 있는 것은?", "지금 이 순간 하고 싶은 말 한마디"],
+    "진실 게임": ["애인 몰래 해본 가장 큰 일은?", "애인에게 아직 말 못 한 것이 있다, 없다?", "질투가 가장 심하게 났던 순간은?", "오늘 내 애인이 다른 사람과 매칭되면 솔직한 기분은?", "지금까지 받은 고백 중 가장 기억나는 것은?", "애인에게 가장 서운했던 일은?", "오늘 가장 긴장되는 이유는?", "내가 생각하는 바람의 기준은?", "애인이 모르는 나의 모습 하나", "오늘 밤 딱 하나 소원을 빈다면?"]
+  };
+  var gKind = h("select", { id: "gKind" },
+    h("option", { value: "wheel" }, "돌림판 (하나를 뽑기)"), h("option", { value: "ladder" }, "사다리타기 (이름마다 결과 짝짓기)"),
+    h("option", { value: "draw" }, "랜덤 뽑기 (여러 명 당첨)"), h("option", { value: "teams" }, "팀 나누기"), h("option", { value: "order" }, "순서 정하기"),
+    h("option", { value: "pairs" }, "랜덤 짝짓기 (남녀, 도움 요청 조합 제외)"), h("option", { value: "card" }, "질문 카드 뽑기"));
   var gTitle = h("input", { type: "text", id: "gTitle", maxlength: "30", placeholder: "예: 벌칙 뽑기" });
   var gTop = h("textarea", { id: "gTop", style: "min-height:96px", placeholder: "사다리 위쪽: 이름을 한 줄에 하나 (2~10명)" });
   var gBot = h("textarea", { id: "gBot", style: "min-height:96px", placeholder: "한 줄에 하나씩 (돌림판 2~12개)" });
+  var gNum = h("input", { type: "number", id: "gNum", min: "1", max: "12", value: "2" });
+  var gDeck = h("select", { id: "gDeck" }, Object.keys(DECKS).map(function (k) { return h("option", { value: k }, k); }));
+  var gNoPartner = h("input", { type: "checkbox", id: "gNoPartner", checked: true });
   var gTopBox = h("label", { style: "display:none" }, "사다리 위 (이름)", gTop);
+  var gBotBox = h("label", {}, "항목", gBot), gNumBox = h("label", { style: "display:none" }, "몇 명 / 몇 팀", gNum), gDeckBox = h("label", { style: "display:none" }, "질문 종류", gDeck);
+  var gPairBox = h("label", { class: "check", style: "display:none" }, gNoPartner, "자기 애인끼리는 짝이 안 되게"), gFill;
+  var gHint = h("p", { class: "muted small" });
+  var HINT = { wheel: "항목 중 하나가 뽑혀요.", ladder: "위의 이름마다 아래 결과가 하나씩 정해져요.", draw: "이름 중에서 적은 수만큼 당첨자를 뽑아요.", teams: "이름을 적은 수만큼의 팀으로 고르게 나눠요.", order: "이름의 순서를 무작위로 정해요.", pairs: "입장한 남녀를 무작위로 짝지어요. 도움 요청으로 막힌 조합은 짝이 되지 않아요.", card: "고른 종류에서 질문 하나가 모두의 화면에 떠요." };
   function lines(el) { return el.value.split("\n").map(function (x) { return x.trim().slice(0, 20); }).filter(Boolean); }
-  gKind.addEventListener("change", function () { gTopBox.style.display = gKind.value === "ladder" ? "flex" : "none"; gBot.placeholder = gKind.value === "ladder" ? "사다리 아래: 결과를 한 줄에 하나 (모자라면 '통과'로 채워요)" : "한 줄에 하나씩 (돌림판 2~12개)"; });
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function syncGame() {
+    var k = gKind.value;
+    gTopBox.style.display = k === "ladder" ? "flex" : "none";
+    gBotBox.style.display = k === "pairs" || k === "card" ? "none" : "flex";
+    gBotBox.firstChild.textContent = k === "wheel" || k === "ladder" ? "항목" : "이름 (한 줄에 하나)";
+    gBot.placeholder = k === "ladder" ? "사다리 아래: 결과를 한 줄에 하나 (모자라면 '통과'로 채워요)" : k === "wheel" ? "한 줄에 하나씩 (돌림판 2~12개)" : "이름을 한 줄에 하나씩";
+    gNumBox.style.display = k === "draw" || k === "teams" ? "flex" : "none";
+    gNumBox.firstChild.textContent = k === "teams" ? "몇 팀으로" : "몇 명 뽑기";
+    gDeckBox.style.display = k === "card" ? "flex" : "none"; gPairBox.style.display = k === "pairs" ? "flex" : "none";
+    gFill.style.display = k === "pairs" || k === "card" ? "none" : "";
+    gHint.textContent = HINT[k];
+  }
+  gKind.addEventListener("change", syncGame);
+  function pairUp() {
+    var ppl = ((lastSt && lastSt.people) || []).filter(function (q) { return q.name; }), claimed = {};
+    ((lastSt && lastSt.players) || []).forEach(function (q) { if (q.claimed) claimed[q.id] = 1; });
+    ppl = ppl.filter(function (q) { return claimed[q.id]; });
+    var bad = {}; ((lastSt && lastSt.avoid_ids) || []).forEach(function (a) { bad[a[0] + ">" + a[1]] = bad[a[1] + ">" + a[0]] = 1; });
+    var men = ppl.filter(function (q) { return q.gender === "M"; }), women = ppl.filter(function (q) { return q.gender !== "M"; }), best = null, t, ms, ws, used, out, i, j;
+    for (t = 0; t < 200; t++) {
+      ms = shuffle(men); ws = shuffle(women); used = {}; out = [];
+      for (i = 0; i < ms.length; i++) for (j = 0; j < ws.length; j++) {
+        if (used[ws[j].id] || bad[ms[i].id + ">" + ws[j].id] || (gNoPartner.checked && ms[i].partner === ws[j].id)) continue;
+        used[ws[j].id] = used[ms[i].id] = 1; out.push([ms[i], ws[j]]); break;
+      }
+      if (!best || out.length > best.out.length) best = { out: out, used: used };
+      if (out.length === Math.min(men.length, women.length)) break;
+    }
+    if (!best || !best.out.length) return null;
+    var res = best.out.map(function (pr) { return pr[0].name + "  ♥  " + pr[1].name; }), left = ppl.filter(function (q) { return !best.used[q.id]; });
+    if (left.length) res.push("이번엔 쉬어가기: " + left.map(function (q) { return q.name; }).join(", ").slice(0, 60));
+    return res;
+  }
   var gameForm = h("form", { class: "stack", onsubmit: function (e) {
     e.preventDefault();
-    var top = gKind.value === "ladder" ? lines(gTop) : [], bot = lines(gBot);
-    if (gKind.value === "ladder") { if (top.length < 2 || top.length > 10) return toast("사다리는 이름이 2~10명이어야 해요."); bot = bot.slice(0, top.length); while (bot.length < top.length) bot.push("통과"); }
-    else if (bot.length < 2 || bot.length > 12) return toast("돌림판 항목은 2~12개로 적어주세요.");
-    rpc("admin_run_game", { p_code: CODE, p_token: token, p_kind: gKind.value, p_title: gTitle.value, p_top: top, p_bottom: bot }).then(function (r) {
-      if (!r.ok) return toast(msg(r.error)); toast("모든 참가자 화면에 곧 떠요."); gameCheck(r);
-    });
+    var k = gKind.value, top = k === "ladder" ? lines(gTop) : [], bot = lines(gBot), n = parseInt(gNum.value, 10) || 0, out = null, sub = "", sh, i;
+    function done(r) { if (!r.ok) return toast(msg(r.error)); toast("모든 참가자 화면에 곧 떠요."); gameCheck(r); }
+    if (k === "wheel" || k === "ladder") {
+      if (k === "ladder") { if (top.length < 2 || top.length > 10) return toast("사다리는 이름이 2~10명이어야 해요."); bot = bot.slice(0, top.length); while (bot.length < top.length) bot.push("통과"); }
+      else if (bot.length < 2 || bot.length > 12) return toast("돌림판 항목은 2~12개로 적어주세요.");
+      return rpc("admin_run_game", { p_code: CODE, p_token: token, p_kind: k, p_title: gTitle.value, p_top: top, p_bottom: bot }).then(done);
+    }
+    if (k === "draw") { if (bot.length < 2) return toast("이름을 2명 이상 적어주세요."); if (n < 1 || n >= bot.length) return toast("뽑는 수는 1명 이상, 전체보다 적게 정해주세요."); out = shuffle(bot).slice(0, Math.min(n, 24)); sub = bot.length + "명 중 " + out.length + "명 당첨"; }
+    else if (k === "teams") { if (bot.length < 2) return toast("이름을 2명 이상 적어주세요."); if (n < 2 || n > bot.length || n > 12) return toast("팀 수는 2팀 이상, 인원보다 적게 정해주세요."); sh = shuffle(bot); out = []; for (i = 0; i < n; i++) out.push([]); sh.forEach(function (x, j) { out[j % n].push(x); }); out = out.map(function (tm, j) { return ((j + 1) + "팀: " + tm.join(", ")).slice(0, 80); }); sub = n + "팀으로 나눴어요"; }
+    else if (k === "order") { if (bot.length < 2 || bot.length > 24) return toast("이름은 2~24명으로 적어주세요."); out = shuffle(bot).map(function (x, j) { return (j + 1) + "번  " + x; }); sub = "이 순서대로 진행해요"; }
+    else if (k === "pairs") { out = pairUp(); if (!out) return toast("짝을 만들 수 있는 입장 인원이 없어요."); if (out.length > 24) out = out.slice(0, 24); sub = "이번 미니게임의 짝이에요"; }
+    else { out = [shuffle(DECKS[gDeck.value])[0]]; sub = gDeck.value; }
+    rpc("admin_run_reveal", { p_code: CODE, p_token: token, p_title: gTitle.value || { draw: "당첨자 발표", teams: "팀 나누기", order: "순서 정하기", pairs: "랜덤 짝짓기", card: "질문 카드" }[k], p_sub: sub, p_lines: out }).then(done);
   } },
-    h("p", { class: "muted" }, "돌리면 진행자와 모든 참가자 화면에 같은 결과가 떠요. 참가자 화면에는 몇 초 안에 나타나요."),
-    h("label", {}, "게임", gKind), h("label", {}, "제목 (선택)", gTitle), gTopBox,
+    h("p", { class: "muted" }, "돌리면 진행자와 모든 참가자 화면, TV 화면에 같은 결과가 떠요. 참가자 화면에는 몇 초 안에 나타나요."),
+    h("label", {}, "게임", gKind), gHint, h("label", {}, "제목 (선택)", gTitle), gTopBox, gNumBox, gDeckBox, gPairBox,
     h("div", { class: "row" },
-      h("button", { type: "button", class: "mini", onclick: function () { var nm = ((lastSt && lastSt.players) || []).filter(function (q) { return q.claimed; }).map(function (q) { return q.name; }); (gKind.value === "ladder" ? gTop : gBot).value = nm.join("\n"); } }, "입장한 사람 이름 넣기"),
+      gFill = h("button", { type: "button", class: "mini", onclick: function () { var nm = ((lastSt && lastSt.players) || []).filter(function (q) { return q.claimed; }).map(function (q) { return q.name; }); (gKind.value === "ladder" ? gTop : gBot).value = nm.join("\n"); } }, "입장한 사람 이름 넣기"),
       h("button", { type: "button", class: "mini", onclick: function () { if (lastSt && lastSt.game) playGame(lastSt.game); else toast("아직 돌린 게임이 없어요."); } }, "방금 결과 다시 보기")),
-    h("label", {}, "항목", gBot),
+    gBotBox,
     h("button", { type: "submit", class: "primary" }, "돌리기"));
+  syncGame();
   var rPicker = h("select", { id: "rPicker" }, h("option", { value: "all" }, "모두 지목"), h("option", { value: "F" }, "여자만 지목 (남자는 기다리기, 여자의 선택이 그대로 결과)"), h("option", { value: "M" }, "남자만 지목 (여자는 기다리기, 남자의 선택이 그대로 결과)"));
   var avoidEl = h("div", { class: "stack" });
   var rNamed = h("input", { type: "checkbox", id: "rNamed" });
@@ -1379,6 +1450,19 @@ function viewAdmin() {
     h("button", { type: "submit", class: "primary" }, "설정 확인하고 판 개설"));
 
   var link = h("div", { class: "linkbox" }, inviteUrl());
+  var secMain = h("div", { class: "tabsec" },
+    h("div", { class: "panel" }, h("h2", {}, "참가자 명단"), playersEl, addForm),
+    h("div", { class: "panel" }, h("h2", {}, "판"), roundsEl, h("h3", {}, "새 판 만들기"), roundForm),
+    h("div", { class: "panel" }, h("h2", {}, "조용한 도움 요청"), avoidEl),
+    h("div", { class: "panel" }, h("h2", {}, "익명 기분과 건의"), moodEl));
+  var secGame = h("div", { class: "tabsec", style: "display:none" }, h("div", { class: "panel" }, h("h2", {}, "미니게임"), gameForm));
+  var tabM = h("button", { type: "button", class: "on", "aria-pressed": "true", onclick: function () { setTab(false); } }, "판 진행");
+  var tabG = h("button", { type: "button", "aria-pressed": "false", onclick: function () { setTab(true); } }, "미니게임");
+  var tabBar = h("div", { class: "tabs" }, tabM, tabG);
+  function setTab(game) {
+    secMain.style.display = game ? "none" : ""; secGame.style.display = game ? "" : "none";
+    tabM.className = game ? "" : "on"; tabG.className = game ? "on" : ""; tabM.setAttribute("aria-pressed", String(!game)); tabG.setAttribute("aria-pressed", String(game));
+  }
   setKids($("app"), [
     h("div", { class: "panel" }, h("div", { class: "row between" }, titleEl,
       h("div", { class: "row" }, h("button", { class: "ghost", type: "button", onclick: function () { location.href = location.pathname; } }, "방 목록"), h("a", { class: "ghost", href: "guide/", target: "_blank", rel: "noopener" }, "진행 가이드"),
@@ -1399,11 +1483,7 @@ function viewAdmin() {
           });
         });
       } }, "이 방 삭제")),
-    h("div", { class: "panel" }, h("h2", {}, "참가자 명단"), playersEl, addForm),
-    h("div", { class: "panel" }, h("h2", {}, "판"), roundsEl, h("h3", {}, "새 판 만들기"), roundForm),
-    h("div", { class: "panel" }, h("h2", {}, "미니게임"), gameForm),
-    h("div", { class: "panel" }, h("h2", {}, "조용한 도움 요청"), avoidEl),
-    h("div", { class: "panel" }, h("h2", {}, "익명 기분과 건의"), moodEl)
+    tabBar, secMain, secGame
   ]);
 
   function person(p) {
