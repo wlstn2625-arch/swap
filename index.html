@@ -359,6 +359,11 @@ button.primary.loading::before, .names button.sel.loading::before { --ld: #fff; 
 #busy { position: fixed; inset: 0; z-index: 14; display: flex; align-items: flex-start; justify-content: center; padding-top: 38vh; background: rgba(246, 238, 249, .35); }
 #busy span { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-weight: 700; color: #ffe9a8; background: #2a1a33; border: 2px solid var(--gilt); box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 rgba(0, 0, 0, .4); }
 #busy .dots i { background: #ffe9a8; }
+.turnbar { display: flex; gap: 6px; }
+.turnbar span { flex: 1; text-align: center; padding: 4px 0; font-size: 14px; font-weight: 700; border: 2px solid var(--line); background: #fff; color: var(--muted); }
+.turnbar span.done { background: var(--soft); color: var(--rose-deep); }
+.turnbar span.now { background: var(--rose); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+.banner.myturn { text-align: center; }
 #wake { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(42, 26, 51, .55); }
 #wake .box { max-width: 320px; text-align: center; word-break: keep-all; line-height: 1.6; padding: 18px 20px; color: #fff; background: #2a1a33; border: 2px solid var(--gilt); box-shadow: 0 0 0 2px var(--ink), 4px 4px 0 rgba(0, 0, 0, .4); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #wake .box b { color: #ffe9a8; font-size: 18px; }
@@ -437,6 +442,7 @@ var ERR = {
   partner_blocked: "이번 판은 내 애인에게 보낼 수 없어요.",
   already: "이번 판에 이미 이 사람에게 보냈어요.",
   send_limit: "이번 판에 보낼 수 있는 편지를 모두 보냈어요.",
+  not_turn: "지금은 내 차례가 아니에요. 차례가 오면 화면이 바뀌어요.",
   full: "방금 마감됐어요. 다른 사람을 골라주세요.",
   too_long_opt: "주제는 80자, 상점·벌칙·대가는 40자까지 쓸 수 있어요.",
   no_letter: "편지를 찾을 수 없어요.",
@@ -778,6 +784,10 @@ function viewTv() {
         kick.className = "tvkick live"; bar.style.setProperty("--n", Math.max(1, o.total || 1)); kick.textContent = o.seq + "판 진행 중"; ttl.textContent = o.title; topic.textContent = "주제: " + o.prompt; show(topic, !!o.prompt);
         sub.textContent = o.mode === "host" ? who + "좋은 사람과 피하고 싶은 사람을 골라요. 진행자만 봐요." : o.mode === "rank" ? who + "함께하고 싶은 사람을 1지망부터 골라요." : who + "마음에 드는 사람에게 편지를 보내요.";
         fill.style.width = (o.total ? Math.round(o.done / o.total * 100) : 0) + "%"; show(bar, true); cnt.textContent = o.total + "명 중 " + o.done + "명 완료"; show(cnt, true);
+        if (o.turn) {
+          var tl = ["M", "F"].map(function (g) { var v = o.turn[g]; return v ? (g === "M" ? "남자 " : "여자 ") + (v.done ? "끝" : v.r + "라운드 · " + v.holder + " 님 차례") : null; }).filter(Boolean);
+          sub.textContent = "순번제 투표 · 차례가 오면 한 명에게 편지를 보내요."; cnt.textContent = tl.join("\n"); cnt.style.whiteSpace = "pre-line"; show(bar, false);
+        }
       } else {
         kick.className = "tvkick"; show(topic, false); show(bar, false);
         if (st.last) { kick.textContent = st.last.seq + "판 마감"; ttl.textContent = st.last.title; sub.textContent = st.last.mode === "host" ? "결과는 진행자만 확인해요. 다음 판을 기다려 주세요." : "결과가 나왔어요. 각자 화면을 확인하세요."; show(cnt, false); }
@@ -1185,6 +1195,8 @@ function viewPlayer() {
         renderHost(o);
       } else if (o.mode === "rank") {
         renderRank(o);
+      } else if (o.turn) {
+        renderTurn(o);
       } else {
         var left = o.max_send - o.sent_count;
         setKids(roundEl, [
@@ -1211,7 +1223,8 @@ function viewPlayer() {
     }
     area.placeholder = o && o.prompt ? "주제: " + o.prompt : "마음을 적어주세요. 보낸 사람은 공개되지 않아요.";
     var c = cand();
-    if (o && c && o.max_send - o.sent_count > 0) {
+    POLL_MS = o && o.turn && !o.turn.done ? 2000 : 4000;
+    if (o && c && o.max_send - o.sent_count > 0 && (!o.turn || o.turn.mine)) {
       composeEl.style.display = "flex";
       toEl.textContent = c.name + " 님에게";
       var b = blocked(c, o);
@@ -1281,6 +1294,43 @@ function viewPlayer() {
       if (S.seen[k] || store.get(k)) return;
       S.seen[k] = 1; store.set(k, "1"); celebrate(r.matches, matchNotes(r.matches, r));
     });
+  }
+  function renderTurn(o) {
+    var t = o.turn, head = [
+      h("div", { class: "row between" }, h("h2", {}, o.seq + "판 · " + o.title), h("span", { class: "pill live" }, "진행 중")),
+      o.prompt ? h("div", { class: "prompt" }, "이번 판 주제: " + o.prompt) : null,
+      h("ul", { class: "rules" },
+        h("li", {}, "순번제 투표예요. 총 " + t.of + "라운드, 라운드마다 순서를 새로 뽑아요."),
+        h("li", {}, "내 차례가 오면 한 명에게 편지를 보내요. 고르기 어려우면 넘겨도 돼요."),
+        h("li", {}, "한 사람은 편지를 " + o.max_recv + "통까지 받아요. 다 찬 사람은 내 차례에만 '마감'으로 보여요."),
+        o.allow_partner ? null : h("li", {}, "내 애인과 이미 고른 사람은 고를 수 없어요."),
+        h("li", {}, o.reveal_on_close ? "받은 편지는 판이 마감되면 한꺼번에 열려요." : "받은 편지는 도착하는 대로 볼 수 있어요."))];
+    var rnd = h("div", { class: "turnbar" }, Array.apply(null, Array(t.of)).map(function (_, k) {
+      return h("span", { class: k + 1 < t.r || t.done ? "done" : k + 1 === t.r ? "now" : "" }, (k + 1) + "R");
+    }));
+    if (t.done) { S.target = null; return setKids(roundEl, head.concat([rnd, h("div", { class: "notice" }, "모든 라운드가 끝났어요. 진행자가 마감하면 결과가 열려요.")])); }
+    if (!t.mine) {
+      S.target = null;
+      return setKids(roundEl, head.concat([rnd, h("div", { class: "waitbox" }, h("i", { class: "ic ic-env" }), h("div", {},
+        h("p", {}, t.ahead ? "내 앞에 " + t.ahead + "명 남았어요." : "이번 라운드 내 차례는 지났어요."),
+        h("p", { class: "muted small" }, "지금 " + (t.holder || "") + " 님 차례예요 · " + t.r + "라운드"),
+        h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i"))))]));
+    }
+    var tk = "turn:" + o.id + ":" + t.r;
+    if (S.turnKey !== tk) { S.turnKey = tk; toast("내 차례예요! " + t.r + "라운드"); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {} }
+    setKids(roundEl, head.concat([rnd,
+      h("div", { class: "banner myturn" }, "지금 내 차례예요 · " + t.r + "라운드"),
+      h("div", { class: "stack" }, h("h3", {}, "누구에게 보낼까요?"),
+        h("div", { class: "names" }, o.candidates.map(function (c) {
+          var b = blocked(c, o);
+          return h("button", { type: "button", class: S.target === c.id ? "sel" : "", disabled: !!b, onclick: function () { S.target = c.id; S.keyRound = ""; paint(); area.focus(); } },
+            c.name, b ? h("span", { class: "sub" }, b) : (c.level ? h("span", { class: "sub" }, c.level) : null));
+        })),
+        h("button", { class: "ghost", type: "button", onclick: function () {
+          confirmBox("이번 라운드 넘기기", h("p", {}, "이번 라운드는 아무에게도 보내지 않고 다음 사람에게 넘길까요? 다음 라운드에는 다시 차례가 와요."), "넘기기", function () {
+            rpc("turn_pass", { p_code: CODE, p_token: token }).then(function (r) { if (!r.ok) toast(msg(r.error)); else toast("넘겼어요."); S.target = null; S.keyRound = ""; refresh(); });
+          });
+        } }, "이번 라운드 넘기기"))]));
   }
   function renderHost(o) {
     var e = (S.st.ext || {})[o.id] || {}, sl = e.my_likes || [], sd = e.my_dislikes || [];
@@ -1489,6 +1539,9 @@ function viewAdmin() {
   rPeek.addEventListener("change", function () { peekBox.style.display = rPeek.checked ? "flex" : "none"; });
   var rMode = h("select", { id: "rMode" }, h("option", { value: "free" }, "자유 지목 (편지 보내기)"), h("option", { value: "rank" }, "순위 지목 자동 배정 (1~3지망 → 전원 짝짓기)"), h("option", { value: "host" }, "진행자만 보는 판 (좋은 사람·싫은 사람 → 진행자만 확인)"));
   var rCouple = h("input", { type: "checkbox", id: "rCouple" });
+  var rTurn = h("input", { type: "checkbox", id: "rTurn" });
+  var turnBox = h("label", { class: "check" }, rTurn, "순번제 (라운드마다 순서 추첨, 차례에 1명씩 · 자유 지목에서만)");
+  rMode.addEventListener("change", function () { turnBox.style.display = rMode.value === "free" ? "" : "none"; if (rMode.value !== "free") rTurn.checked = false; });
   var lastSt = null;
   var DECKS = {
     "가벼운 질문": ["오늘 여기서 제일 옷 잘 입은 사람은?", "첫인상과 지금 인상이 가장 다른 사람은?", "오늘 가장 많이 웃게 해준 사람은?", "같이 여행 가면 제일 재밌을 것 같은 사람은?", "내 애인의 귀여운 버릇 하나만 말하기", "요즘 가장 빠져 있는 것은?", "여기서 제일 술이 셀 것 같은 사람은?", "무인도에 한 명만 데려간다면 누구?", "오늘 모임에서 가장 기대되는 순간은?", "가장 최근에 설렜던 순간은?"],
@@ -1584,7 +1637,7 @@ function viewAdmin() {
       p_peek_enabled: rPeek.checked, p_peek_cost: rPeekCost.value,
       p_named: rNamed.checked, p_hide_full: rHide.checked, p_checkin_only: rCheckin.checked,
       p_mode: rMode.value, p_unit: rCouple.checked ? "couple" : "person", p_picker: rPicker.value,
-      p_allow_cancel: rCancel.checked, p_match_note: rNote.value };
+      p_allow_cancel: rCancel.checked, p_match_note: rNote.value, turn: rMode.value === "free" && rTurn.checked };
   }
   function roundBrief(a) {
     var ok = [], warn = [], free = a.p_mode === "free", one = a.p_picker !== "all", who = a.p_picker === "F" ? "여자" : a.p_picker === "M" ? "남자" : "모두";
@@ -1599,6 +1652,17 @@ function viewAdmin() {
       if (one) ok.push((a.p_picker === "F" ? "남자" : "여자") + "는 고르지 않고 기다려요. 고른 쪽의 순위대로 짝이 정해져요.");
       if (inM !== inF) warn.push("지금 입장한 인원이 남자 " + inM + "명, 여자 " + inF + "명이라 짝이 없는 사람이 " + Math.abs(inM - inF) + "명 생겨요. 그 사람을 어떻게 할지 정해두세요.");
       else warn.push("남녀 수가 다르거나 도움 요청으로 막힌 조합이 많으면 짝이 없는 사람이 생길 수 있어요.");
+    } else if (a.turn) {
+      ok.push("순번제: 총 " + a.p_max_send + "라운드. 라운드마다 " + (one ? who : "남녀 각각") + " 순서를 새로 추첨하고, 차례가 온 사람이 한 명씩 골라요." + (one ? "" : " 남자 줄과 여자 줄은 동시에 진행돼요."));
+      ok.push("한 사람은 최대 " + a.p_max_recv + "통까지 받아요. 다 찬 사람은 그 사람의 차례에만 '마감'으로 보여서, 누가 누구를 골랐는지 드러나지 않아요.");
+      ok.push("고를 사람이 없으면 자동으로 넘어가고, 본인이 '넘기기'를 누를 수도 있어요. 자리를 비운 사람은 진행자가 '건너뛰기'로 넘겨요.");
+      ok.push(one ? "고른 쪽의 선택이 그대로 결과예요." : "서로에게 편지를 보낸 두 사람만 매칭돼요.");
+      ok.push(a.p_reveal_on_close ? "받은 편지는 마감할 때 한꺼번에 열려요." : "받은 편지는 도착하는 대로 바로 보여요.");
+      if (!a.p_reveal_on_close) warn.push("편지가 바로 보이면 순서와 도착 시점으로 보낸 사람이 드러나요. '마감 후 한꺼번에 공개'를 켜두세요.");
+      var mx = Math.max(inM, inF) || 8;
+      if (a.p_max_send * mx > a.p_max_recv * mx) warn.push("보내는 수(" + a.p_max_send + ")가 받는 한도(" + a.p_max_recv + ")보다 커서 뒤 순번은 고를 사람이 없어 넘어갈 수 있어요.");
+      else if (a.p_max_send === a.p_max_recv) warn.push("보내는 수와 받는 한도가 같아 자리에 여유가 없어요. 마지막 라운드 뒤 순번은 남은 사람 중에서 골라야 해요. 여유를 원하면 받는 한도를 1 올리세요.");
+      warn.push("한 라운드에 " + (inM + inF || 16) + "명이 차례대로 고르니, 3라운드면 20~30분쯤 걸려요. 타이머를 같이 쓰면 빨라져요.");
     } else {
       ok.push(who + (one ? "만" : "가") + " 편지를 최대 " + a.p_max_send + "통 보내고, 한 사람은 최대 " + a.p_max_recv + "통까지 받아요. 한도가 차면 선착순으로 마감돼요.");
       if (one) { ok.push("고른 쪽의 선택이 그대로 결과예요. 마감하면 고른 사람과 선택받은 사람 모두에게 매칭 화면이 떠요."); if (a.p_max_recv > 1) warn.push("받는 한도가 " + a.p_max_recv + "통이라 한 사람이 여러 명에게 선택받을 수 있어요. 한 명씩 짝짓고 싶으면 받는 한도를 1로 하세요."); else ok.push("받는 한도가 1통이라 먼저 고른 사람이 임자예요. 한 사람에 한 명씩 짝이 돼요."); }
@@ -1631,11 +1695,13 @@ function viewAdmin() {
     ["여자의 선택", "여자만 고르고 한 명씩 짝", { t: "여자의 선택", mode: "free", pick: "F", send: 1, recv: 1, partner: false, couple: false, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
     ["전원 짝짓기", "1~3지망으로 모두 짝 배정", { t: "짝 정하기", mode: "rank", pick: "all", send: 1, recv: 1, partner: false, couple: false, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
     ["커플 합의", "네 사람 모두 원할 때만 매칭", { t: "커플 합의 판", mode: "free", pick: "all", send: 1, recv: 2, partner: false, couple: true, cancel: true, note: "두 사람 중 낮은 단계에 맞춰요", named: false, seal: true, hide: true, guess: false, peek: false }],
+    ["최종 투표", "순번제 3라운드, 차례에 1명씩", { t: "최종 스왑연애 투표", mode: "free", pick: "all", send: 3, recv: 3, partner: false, couple: false, cancel: true, note: "", named: false, seal: true, hide: true, guess: false, peek: false, turn: true }],
     ["추리 놀이", "익명 편지 + 누가 보냈나 맞히기", { t: "누가 보냈을까", mode: "free", pick: "all", send: 2, recv: 3, partner: true, couple: false, cancel: true, note: "", named: false, seal: true, hide: true, guess: true, peek: false, reward: "벌주 면제권", penalty: "원샷" }]
   ];
   function applyPreset(v) {
     rTitle.value = v.t; rMode.value = v.mode; rPicker.value = v.pick; rSend.value = v.send; rRecv.value = v.recv;
     rPartner.checked = v.partner; rCouple.checked = v.couple; rCancel.checked = v.cancel; rNote.value = v.note; rNamed.checked = v.named;
+    rTurn.checked = !!v.turn;
     rSeal.checked = v.seal; rHide.checked = v.hide; rCheckin.checked = true; rGuess.checked = v.guess; rPeek.checked = v.peek; rPrompt.value = "";
     rReward.value = v.reward || ""; rPenalty.value = v.penalty || ""; rPeekCost.value = "";
     [rGuess, rPeek, rMode].forEach(function (el) { el.dispatchEvent(new Event("change")); });
@@ -1653,13 +1719,18 @@ function viewAdmin() {
       h("ul", { class: "rules" }, br.ok.map(function (t) { return h("li", {}, t); })),
       br.warn.length ? h("div", { class: "notice" }, h("strong", {}, "미리 알아둘 점"), h("ul", { class: "rules" }, br.warn.map(function (t) { return h("li", {}, t); }))) : null),
       [{ label: "설정 고치기", fn: closeModal }, { label: "판 개설", primary: true, fn: function () {
-        closeModal(); call("admin_save_round", a, "판을 만들었어요. '시작'을 누르면 열려요.").then(function (r) { if (r.ok) { rTitle.value = ""; rPrompt.value = ""; } });
+        closeModal(); var turn = a.turn; delete a.turn;
+        call("admin_save_round", a, turn ? null : "판을 만들었어요. '시작'을 누르면 열려요.").then(function (r) {
+          if (!r.ok) return;
+          rTitle.value = ""; rPrompt.value = "";
+          if (turn) call("admin_set_turn", { p_round: null, p_turn: true }, "순번제 판을 만들었어요. '시작'을 누르면 1라운드 순서가 추첨돼요.");
+        });
       } }]);
   } },
     h("h4", { class: "grp" }, "추천 구성 (누르면 아래 설정이 채워져요)"), presetBox,
     h("h4", { class: "grp" }, "1. 기본"),
     h("label", {}, "판 제목", rTitle),
-    h("label", {}, "지목 방식", rMode),
+    h("label", {}, "지목 방식", rMode), turnBox,
     h("label", {}, "지목하는 쪽", rPicker),
     h("div", { class: "grid2" }, h("label", {}, "1명이 고를 수 있는 수", rSend), h("label", {}, "1명이 받을 수 있는 수", rRecv)),
     h("h4", { class: "grp" }, "2. 누구를 고를 수 있나"),
@@ -1808,6 +1879,19 @@ function viewAdmin() {
       var total = st.players.length, prev = gPrev[r.id]; gPrev[r.id] = done;
       return h("div", {}, h("p", { class: "small" }, total + "명 중 " + done + "명" + tail.slice(1)), r.status === "open" && total ? gauge(Math.min(done, total), total, prev) : null);
     }
+    function turnLine(r) {
+      var t = ex(r).turn;
+      if (r.status === "draft") return h("p", { class: "small" }, "순번제 · 총 " + r.max_send + "라운드 · 시작하면 1라운드 순서를 추첨해요");
+      return h("div", { class: "stack" }, ["M", "F"].map(function (g) {
+        var v = t[g]; if (!v) return null;
+        var lbl = g === "M" ? "남자" : "여자";
+        return h("div", { class: "row between" },
+          h("span", { class: "small" }, lbl + " · " + (v.done ? "모든 라운드 끝" : v.r + "/" + v.of + "라운드 · " + (v.i + 1) + "/" + v.n + "번째 · 지금 " + v.holder + " 님")),
+          r.status === "open" && !v.done ? h("button", { class: "mini", type: "button", onclick: function () {
+            confirmBox(lbl + " 차례 건너뛰기", h("p", {}, v.holder + " 님 차례를 건너뛸까요? 이번 라운드에는 보내지 않은 것으로 처리돼요."), "건너뛰기", function () { call("admin_turn_skip", { p_gender: g }, "다음 사람으로 넘겼어요."); });
+          } }, "건너뛰기") : null);
+      }));
+    }
     function hostBoard(r) {
       var ppl = (st.people || []).filter(function (q) { return q.name; }), nm = {}, picks = ex(r).picks || [];
       ppl.forEach(function (q) { nm[q.id] = q.name; });
@@ -1879,6 +1963,7 @@ function viewAdmin() {
           r.peek_enabled ? h("p", { class: "small" }, "엿보기: 대가 " + (r.peek_cost || "미정")) : null,
           h("p", { class: "small" }, (ex(r).picker === "F" ? "여자만 지목 · " : ex(r).picker === "M" ? "남자만 지목 · " : "") + (ex(r).mode === "rank" ? "순위 지목 자동 배정" : "자유 지목") + (ex(r).unit === "couple" ? " · 커플 합의" : "") + " · " + (r.named ? "기명" : "익명") + (r.hide_full ? " · 마감 표시 숨김" : "") + (r.checkin_only ? " · 입장한 사람만" : "")),
           r.status === "draft" ? null : (ex(r).mode === "rank" ? prog(r, ex(r).ranked || 0, "명이 순위를 냈어요.") : prog(r, r.senders || 0, "명이 편지를 보냈어요.")),
+          ex(r).turn ? turnLine(r) : null,
           acts.length ? h("div", { class: "row" }, acts) : null);
       }) : h("div", { class: "notice" }, "아직 만든 판이 없어요. 아래에서 첫 판을 만들어주세요."));
     }
